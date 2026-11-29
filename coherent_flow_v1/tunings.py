@@ -86,3 +86,30 @@ def laplace_modes(concurrence: np.ndarray, occupation: np.ndarray, kappa: float 
         freqs[t, 1:] = f_ref * np.sqrt(lam[1:] / BARE_LAMBDA1)
         amps[t] = np.abs(vec.T @ occupation[t])
     return freqs, amps
+
+
+# ------------------------------------------------------- 16 voices: the 4-cube
+def qubit_entanglement(concurrence: np.ndarray) -> np.ndarray:
+    """E_i = sum_j C_ij, clipped to [0, 1]: how entangled qubit i is with the rest."""
+    return np.clip(concurrence.sum(-1), 0.0, 1.0)
+
+
+def cube_eigenvalues(direction_weights: np.ndarray) -> np.ndarray:
+    """Laplacian of the 4-cube (kets joined when they differ in one qubit),
+    edges along qubit i weighted w_i.  L = sum_i w_i (1 - X_i), so its modes
+    are the Walsh functions, one per ket: mode k has eigenvalue
+    2 * sum_{i in k} w_i.  Bare cube (w = 1): 2 * weight(k), Pascal 1-4-6-4-1.
+    Works on (..., 4) arrays.
+    """
+    bits = np.array([[k >> i & 1 for i in range(N_SITES)] for k in range(DIM)], float)
+    return 2.0 * direction_weights @ bits.T
+
+
+def cube_frequencies(concurrence: np.ndarray, kappa: float = 2.0, f0: float = 110.0) -> np.ndarray:
+    """(T,16) per-ket frequencies f0 * sqrt(1 + lambda_k).
+
+    Bare: shell w sounds at f0*sqrt(1+2w) = f0 * (1, √3, √5, √7, 3).
+    Entanglement on qubit i raises every ket containing i, splitting the shells.
+    """
+    w = 1.0 + kappa * qubit_entanglement(concurrence)
+    return f0 * np.sqrt(1.0 + cube_eigenvalues(w))

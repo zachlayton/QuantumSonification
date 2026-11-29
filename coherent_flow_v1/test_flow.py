@@ -71,3 +71,41 @@ def test_laplace_bare_chain_reference(coherent):
     f, _ = laplace_modes(np.zeros((1, 4, 4)), np.array([[1, 0, 0, 0.]]), f_ref=220)
     assert np.isclose(f[0, 1], 220)
     assert np.allclose(f[0, 1:] / 220, np.sqrt(np.array([2 - 2 ** 0.5, 2, 2 + 2 ** 0.5]) / BARE_LAMBDA1))
+
+
+def test_closed_form_matches_wootters():
+    for init, g in (("1000", 0.0), ("1100", 0.0), ("1100", 0.5)):
+        tr = evolve(init, gamma=g, duration=3.0, frames=64)
+        for r in tr.rho[::7]:
+            assert np.allclose(concurrence_matrix(r), concurrence_matrix(r, exact=True), atol=1e-7)
+
+
+def test_cube_is_pascal_and_splits():
+    from coherent_flow_v1.tunings import cube_eigenvalues, cube_frequencies
+    lam = cube_eigenvalues(np.ones(4))
+    assert sorted(np.unique(lam, return_counts=True)[1].tolist()) == [1, 1, 4, 4, 6]
+    # brute-force check against the weighted hypercube Laplacian
+    w = np.array([1.0, 1.7, 1.2, 2.5])
+    L = np.zeros((16, 16))
+    for k in range(16):
+        for i in range(4):
+            L[k, k ^ (1 << i)] -= w[i]; L[k, k] += w[i]
+    assert np.allclose(np.sort(np.linalg.eigvalsh(L)), np.sort(cube_eigenvalues(w)))
+    c = np.zeros((1, 4, 4)); c[0, 0, 1] = c[0, 1, 0] = 0.8
+    f = cube_frequencies(c)[0]
+    assert len(np.unique(np.round(f, 6))) > 5          # entanglement lifts degeneracy
+
+
+def test_realtime_engine_matches_offline():
+    from coherent_flow_v1.realtime import FlowEngine
+    eng = FlowEngine(tick=6.0 / 1023)
+    eng.set("theta", 0.36)
+    off = evolve("1000", J=3.0, gamma=0.0, duration=6.0, frames=1024)
+    plucks = 0
+    for n in range(1, 1024):
+        f = eng.step()
+        plucks += sum(1 for p in f["plucks"] if p[0] == 1)
+    assert np.allclose(eng.rho, off.rho[-1], atol=1e-8)
+    assert plucks > 3
+    s = eng.measure()
+    assert np.isclose(eng.frame()["purity"], 1.0)

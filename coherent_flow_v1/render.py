@@ -17,7 +17,7 @@ import wave
 import numpy as np
 
 from .model import DIM, N_SITES, Trajectory, label
-from .tunings import laplace_modes, overtone_frequencies, wilson_frequencies
+from .tunings import cube_frequencies, laplace_modes, overtone_frequencies, wilson_frequencies
 
 SR = 44_100
 
@@ -80,7 +80,10 @@ def render_section(tr: Trajectory, tuning: str, theta: float, f0: float = 110.0,
         pan = np.array([0.5, 0.15, 0.5, 0.85])
         drone_f, drone_a = freqs, np.sqrt(np.clip(amps, 0, None)) * 0.6
     else:
-        freqs = overtone_frequencies(f0) if tuning == "overtone" else wilson_frequencies(f0=f0)
+        if tuning == "cube":
+            freqs = cube_frequencies(tr.concurrence, kappa, f0=2 * f0)     # (T,16)
+        else:
+            freqs = overtone_frequencies(f0) if tuning == "overtone" else wilson_frequencies(f0=f0)
         drone_f, drone_a = freqs, np.sqrt(np.clip(tr.populations, 0, None))
         pan = np.array([np.mean([i for i in range(N_SITES) if k >> i & 1]) / (N_SITES - 1)
                         if k else 0.5 for k in range(DIM)])
@@ -101,7 +104,10 @@ def render_section(tr: Trajectory, tuning: str, theta: float, f0: float = 110.0,
         else:
             # rightward flow sounds the arriving site's tone, leftward the other
             target = 1 << (2 if peak > 0 else 1)
-            f = freqs[target] * (2 if tuning == "overtone" else 1)
+            if tuning == "cube":
+                f = freqs[min(int(np.searchsorted(tr.t, t_ev)), len(freqs) - 1), target]
+            else:
+                f = freqs[target] * (2 if tuning == "overtone" else 1)
         strength = min(1.0, abs(peak) / tr.J)
         p = _pluck(f, strength, n) * (0.35 + 0.65 * strength)
         l, r = _pan(0.8 if peak > 0 else 0.2)

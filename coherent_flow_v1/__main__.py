@@ -25,7 +25,7 @@ def main(outdir="renders"):
     gap = np.zeros((int(1.0 * SR), 2))
     trajs = {name: evolve("1000", J=J, gamma=g * J) for name, g in CASES}
     report = {"cases": {n: describe(t) for n, t in trajs.items()}, "events": {}}
-    for tuning in ("overtone", "wilson", "laplace"):
+    for tuning in ("overtone", "wilson", "laplace", "cube"):
         parts, counts = [], {}
         for name, _ in CASES:
             mix, evs = render_section(trajs[name], tuning, THETA * J)
@@ -34,6 +34,8 @@ def main(outdir="renders"):
         write_wav(out / f"flow_{tuning}.wav", np.vstack(parts))
         report["events"][tuning] = counts
     hexany = evolve("1100", J=J, gamma=0.0)
+    mix, _ = render_section(hexany, "cube", THETA * J)
+    write_wav(out / "flow_cube_hexany.wav", mix)
     mix, evs = render_section(hexany, "wilson", THETA * J)
     write_wav(out / "flow_wilson_hexany.wav", mix)
     report["hexany"] = describe(hexany) | {"events": len(evs)}

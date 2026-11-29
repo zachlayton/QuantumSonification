@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coherent Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working instrument, calm and exact, night-lit like the lecture.
+   IDEA: an instrument panel: the chain is the string, the Pascal diamond the voice board.
+   PICTURE: four-site chain with live flow arrows and entanglement arcs; sixteen ket cells in shells.
+   COLOUR and TYPE: deep indigo ground, parchment ink, gold for flow, periwinkle for entanglement; Cormorant + Plex Sans.
+   LAYOUT: instrument first (chain, trace, voices), controls in one column below; side by side above 900px. */
+:root{color-scheme:dark;--bg:#0b0e1a;--panel:#131829;--line:#2a3150;--ink:#ede6d6;--mute:#b9b3a6;--gold:#c9a44c;--peri:#8e9bd6;--warn:#d9776b}
+:root[data-theme=light]{color-scheme:light;--bg:#f3eee3;--panel:#e7e0d0;--line:#cfc6b2;--ink:#151a2c;--mute:#4d4a44;--gold:#9a7520;--peri:#4a5aa8;--warn:#a8402f}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,5vw,46px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 16px;max-width:68ch}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:14px;padding:14px}
+.fig{position:relative}
+#chain{width:100%;height:auto;display:block}
+#trace{width:100%;height:110px;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:500 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.primary{background:var(--gold);color:#0b0e1a;border-color:var(--gold);min-width:96px}
+button.lamp{border-color:var(--warn);color:var(--warn)}
+.presets button{min-height:38px;font-size:14px}
+.diamond{display:grid;gap:6px;margin-top:6px}
+.shell{display:flex;justify-content:center;gap:6px}
+.ket{flex:0 1 74px;min-height:52px;border-radius:9px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.2;cursor:pointer;background:var(--bg);transition:box-shadow .08s}
+.ket b{font:600 15px "IBM Plex Sans",monospace;letter-spacing:.5px}
+.ket span{color:var(--mute);font-size:12px}
+.ctl{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.2em;gap:6px 10px;align-items:center;margin:4px 0}
+.ctl label{font-size:14px;color:var(--mute)}
+.ctl output{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
+@media(prefers-reduced-motion:reduce){.ket{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Coherent Flow</h1>
+  <p class="sub">Four sites, one law, a 16×16 density matrix evolving live. The diagonal sounds as sixteen voices, the flow across each link as plucks. Dephase it and the rhythm thins; watch it and it freezes.</p>
+  <div class="grid">
+    <div>
+      <div class="card fig">
+        <svg id="chain" viewBox="0 0 400 170" role="img" aria-label="Four-site chain with flow and entanglement"></svg>
+        <canvas id="trace" aria-label="Link currents over time"></canvas>
+        <div class="stats"><span>purity <b id="sPur">1.00</b></span><span>plucks <b id="sPl">0</b></span><span>last measured <b id="sMeas">–</b></span><span id="sTun"></span></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2 id="voiceTitle">Sixteen voices</h2>
+        <div class="diamond" id="diamond"></div>
+        <p class="note">Tap a ket to restart from it. Rows are Wilson's shells: 1·4·6·4·1.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" id="play">Play</button>
+        <select id="tuning" aria-label="Tuning">
+          <option value="cube">Cube Laplacian · 16 voices</option>
+          <option value="laplace">Site Laplacian · 4 modes</option>
+          <option value="wilson">Wilson CPS 1·3·5·7</option>
+          <option value="overtone">Overtones (k+1)·f₀</option>
+        </select>
+        <button class="lamp" id="measure">Psyche’s lamp</button>
+      </div>
+      <div class="row presets" style="margin-top:10px" id="presets"></div>
+      <div style="margin-top:10px" id="mainCtl"></div>
+      <details><summary>The law: couplings and site fields</summary><div id="lawCtl"></div></details>
+      <details><summary>Sound</summary><div id="soundCtl"></div></details>
+      <p class="note">Rhythm = crossings of ±θ by the link currents 2J·Im Tr(ρσ⁺σ⁻). Cube tuning: kets on a 4-cube, edges along qubit i weighted 1+κ·Eᵢ, Eᵢ its summed concurrence; ket k sounds at 2f₀√(1+λₖ). On iPhone, turn off silent mode to hear it.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const N=4, D=16, LINKS=[[0,1],[1,2],[2,3]], PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+const bit=(k,i)=>(k>>i)&1, label=k=>[0,1,2,3].map(i=>bit(k,i)).join(''), weight=k=>bit(k,0)+bit(k,1)+bit(k,2)+bit(k,3);
+const WILSON=[1,2,3,4,2.5,6.666667,5,8,3.5,4.666667,7,11.2,5.833333,9.333333,14,16];
+const P={J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,f0:110,speed:1,drone:0.5,pluck:0.7,vol:0.8};
+const SPEC={
+  main:[["gamma","Dephasing γ",0,60,0.01,"log"],["theta","Threshold θ",0.05,3,0.01],["kappa","Entanglement κ",0,6,0.05],["speed","Time ×",0.1,4,0.05]],
+  law:[["J01","J  0–1",0,8,0.05],["J12","J  1–2",0,8,0.05],["J23","J  2–3",0,8,0.05],["h0","field h0",-6,6,0.05],["h1","field h1",-6,6,0.05],["h2","field h2",-6,6,0.05],["h3","field h3",-6,6,0.05]],
+  sound:[["f0","f₀ Hz",55,220,1],["drone","Drone",0,1,0.01],["pluck","Plucks",0,1,0.01],["vol","Volume",0,1,0.01]]};
+try{Object.assign(P,JSON.parse(localStorage.getItem("cflow")||"{}"))}catch(e){}
+let tuning="cube"; try{tuning=localStorage.getItem("cflowT")||"cube"}catch(e){}
+const save=()=>{try{localStorage.setItem("cflow",JSON.stringify(P));localStorage.setItem("cflowT",tuning)}catch(e){}};
+
+// ---------- physics: rho as re/im 16x16
+let re=new Float64Array(D*D), im=new Float64Array(D*D), H=new Float64Array(D*D);
+const HD=new Float64Array(D*D); for(let k=0;k<D;k++)for(let l=0;l<D;l++)HD[k*D+l]=weight(k^l);
+function buildH(){H.fill(0);const J=[P.J01,P.J12,P.J23];
+  LINKS.forEach(([a,b],n)=>{for(let k=0;k<D;k++)if(bit(k,a)!==bit(k,b)){const k2=k^(1<<a)^(1<<b);H[k2*D+k]=J[n]}});
+  for(let k=0;k<D;k++)for(let i=0;i<N;i++)if(bit(k,i))H[k*D+k]+=P["h"+i];}
+function reset(k){re.fill(0);im.fill(0);re[k*D+k]=1;resetTrace()}
+function deriv(r,m,dr,dm){ // d rho = -i[H,rho] - gamma*hd*rho
+  for(let k=0;k<D;k++)for(let l=0;l<D;l++){let cr=0,ci=0;
+    for(let j=0;j<D;j++){const hkj=H[k*D+j],hjl=H[j*D+l];
+      if(hkj){cr+=hkj*r[j*D+l];ci+=hkj*m[j*D+l]}
+      if(hjl){cr-=r[k*D+j]*hjl;ci-=m[k*D+j]*hjl}}
+    const g=P.gamma*HD[k*D+l],x=k*D+l; dr[x]=ci-g*r[x]; dm[x]=-cr-g*m[x];}}
+const k1r=new Float64Array(D*D),k1i=new Float64Array(D*D),k2r=new Float64Array(D*D),k2i=new Float64Array(D*D),k3r=new Float64Array(D*D),k3i=new Float64Array(D*D),k4r=new Float64Array(D*D),k4i=new Float64Array(D*D),tr=new Float64Array(D*D),ti=new Float64Array(D*D);
+function rk4(h){deriv(re,im,k1r,k1i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h/2*k1r[x];ti[x]=im[x]+h/2*k1i[x]} deriv(tr,ti,k2r,k2i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h/2*k2r[x];ti[x]=im[x]+h/2*k2i[x]} deriv(tr,ti,k3r,k3i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h*k3r[x];ti[x]=im[x]+h*k3i[x]} deriv(tr,ti,k4r,k4i);
+  for(let x=0;x<D*D;x++){re[x]+=h/6*(k1r[x]+2*k2r[x]+2*k3r[x]+k4r[x]);im[x]+=h/6*(k1i[x]+2*k2i[x]+2*k3i[x]+k4i[x])}}
+function advance(T){const g=P.gamma,jmax=Math.max(P.J01,P.J12,P.J23,Math.abs(P.h0),Math.abs(P.h1),Math.abs(P.h2),Math.abs(P.h3),0.1);
+  const hmax=Math.min(0.02,0.25/jmax,g>0?0.6/(4*g):1); const n=Math.max(1,Math.ceil(T/hmax)); for(let s=0;s<n;s++)rk4(T/n);
+  let t=0;for(let k=0;k<D;k++)t+=re[k*D+k]; for(let x=0;x<D*D;x++){re[x]/=t;im[x]/=t}}
+function observe(){const pop=[],occ=[0,0,0,0],J=[P.J01,P.J12,P.J23];
+  for(let k=0;k<D;k++){pop[k]=Math.max(0,re[k*D+k]);for(let i=0;i<N;i++)if(bit(k,i))occ[i]+=pop[k]}
+  const cur=LINKS.map(([a,b],n)=>{let s=0;for(let k=0;k<D;k++)if(bit(k,a)&&!bit(k,b)){const k2=k^(1<<a)^(1<<b);s+=im[k*D+k2]}return 2*J[n]*s});
+  const C=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  PAIRS.forEach(([a,b])=>{let p00=0,p11=0,zr=0,zi=0;
+    for(let k=0;k<D;k++){const A=bit(k,a),B=bit(k,b);if(!A&&!B)p00+=pop[k];if(A&&B)p11+=pop[k];
+      if(A&&!B){const k2=k^(1<<a)^(1<<b);zr+=re[k*D+k2];zi+=im[k*D+k2]}}
+    C[a][b]=C[b][a]=Math.max(0,2*(Math.hypot(zr,zi)-Math.sqrt(p00*p11)))});
+  let pur=0;for(let x=0;x<D*D;x++)pur+=re[x]*re[x]+im[x]*im[x];
+  return {pop,occ,cur,C,pur}}
+function measure(){let state=0;for(let i=0;i<N;i++){let p1=0;for(let k=0;k<D;k++)if(bit(k,i))p1+=re[k*D+k];
+    const b=Math.random()<p1?1:0;state|=b<<i;
+    for(let k=0;k<D;k++)for(let l=0;l<D;l++)if(bit(k,i)!==b||bit(l,i)!==b){re[k*D+l]=0;im[k*D+l]=0}
+    let t=0;for(let k=0;k<D;k++)t+=re[k*D+k];for(let x=0;x<D*D;x++){re[x]/=t;im[x]/=t}}
+  return state}
+
+// ---------- tunings
+function jacobi4(A){const a=A.map(r=>r.slice()),V=[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]];
+  for(let sweep=0;sweep<30;sweep++){let off=0;for(let p=0;p<4;p++)for(let q=p+1;q<4;q++)off+=a[p][q]**2;if(off<1e-14)break;
+    for(let p=0;p<4;p++)for(let q=p+1;q<4;q++){if(Math.abs(a[p][q])<1e-15)continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<4;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq}
+      for(let k=0;k<4;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk}
+      for(let k=0;k<4;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}}
+  const idx=[0,1,2,3].sort((i,j)=>a[i][i]-a[j][j]);return {lam:idx.map(i=>Math.max(0,a[i][i])),vec:idx.map(i=>V.map(r=>r[i]))}}
+const BARE=2-Math.SQRT2;
+function voices(o){ // -> {f[16], amp[16], n}
+  const f=new Array(D).fill(0),amp=new Array(D).fill(0);
+  if(tuning==="overtone"){for(let k=0;k<D;k++){f[k]=(k+1)*P.f0;amp[k]=Math.sqrt(o.pop[k])}}
+  else if(tuning==="wilson"){for(let k=0;k<D;k++){f[k]=WILSON[k]*P.f0;amp[k]=Math.sqrt(o.pop[k])}}
+  else if(tuning==="cube"){const w=[0,1,2,3].map(i=>1+P.kappa*Math.min(1,o.C[i].reduce((s,x)=>s+x,0)));
+    for(let k=0;k<D;k++){let lam=0;for(let i=0;i<N;i++)if(bit(k,i))lam+=2*w[i];f[k]=2*P.f0*Math.sqrt(1+lam);amp[k]=Math.sqrt(o.pop[k])}}
+  else{const L=[0,1,2,3].map(()=>[0,0,0,0]),A=[[0,1,0,0],[1,0,1,0],[0,1,0,1],[0,0,1,0]];
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(i!==j){const w=A[i][j]+P.kappa*o.C[i][j];L[i][j]=-w;L[i][i]+=w}
+    const {lam,vec}=jacobi4(L);for(let n=0;n<4;n++){f[n]=n?2*P.f0*Math.sqrt(lam[n]/BARE):P.f0;
+      const proj=Math.abs(vec[n].reduce((s,v,i)=>s+v*o.occ[i],0));amp[n]=Math.sqrt(proj/2)}}
+  return {f,amp}}
+
+// ---------- audio
+let ctx=null,master,droneBus,pluckBus,osc=[],gains=[],pans=[],playing=false;
+const panOf=k=>{if(!k)return 0;let s=0,c=0;for(let i=0;i<N;i++)if(bit(k,i)){s+=i;c++}return (s/c)/1.5-1};
+function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=P.vol;master.connect(comp).connect(ctx.destination);
+  droneBus=ctx.createGain();droneBus.gain.value=P.drone*0.25;droneBus.connect(master);
+  pluckBus=ctx.createGain();pluckBus.gain.value=P.pluck*0.6;pluckBus.connect(master);
+  const wave=ctx.createPeriodicWave(new Float32Array([0,0,0,0]),new Float32Array([0,1,0.18,0.08]));
+  for(let k=0;k<D;k++){const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner();o.setPeriodicWave(wave);
+    o.frequency.value=220;g.gain.value=0;p.pan.value=panOf(k);o.connect(g).connect(p).connect(droneBus);o.start();osc.push(o);gains.push(g);pans.push(p)}}
+function pluck(f,strength,dir){if(!ctx||!playing)return;const t=ctx.currentTime,p=ctx.createStereoPanner();p.pan.value=dir>0?0.6:-0.6;p.connect(pluckBus);
+  for(let m=1;m<=5;m++){if(f*m>16000)break;const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*m;
+    const a=(0.35+0.65*strength)*Math.pow(strength,0.5*(m-1))/m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+0.003);
+    g.gain.exponentialRampToValueAtTime(1e-4,t+2.2/m);o.connect(g).connect(p);o.start(t);o.stop(t+2.3/m)}}
+function bell(f){pluck(f,1,0);pluck(f*2.76,0.5,0)}
+
+// ---------- drawing
+const svg=document.getElementById("chain"),cv=document.getElementById("trace"),cx=cv.getContext("2d");
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const X=[50,150,250,350],Y=118;let flash=-1,flashT=0;
+function drawChain(o){const gold=css("--gold"),peri=css("--peri"),ink=css("--ink"),line=css("--line");let s="";
+  PAIRS.forEach(([a,b])=>{const c=o.C[a][b];if(c<0.01)return;const mx=(X[a]+X[b])/2,hgt=22+(X[b]-X[a])*0.32;
+    s+=`<path d="M${X[a]} ${Y-20} Q${mx} ${Y-20-hgt*1.6} ${X[b]} ${Y-20}" fill="none" stroke="${peri}" stroke-width="${1+3*c}" opacity="${Math.min(1,0.15+c)}"/>`});
+  LINKS.forEach(([a,b],n)=>{const I=o.cur[n],w=Math.min(1,Math.abs(I)/3);s+=`<line x1="${X[a]+20}" y1="${Y}" x2="${X[b]-20}" y2="${Y}" stroke="${line}" stroke-width="2"/>`;
+    if(w>0.02){const d=Math.sign(I),cxm=(X[a]+X[b])/2;s+=`<line x1="${cxm-28*w}" y1="${Y}" x2="${cxm+28*w}" y2="${Y}" stroke="${gold}" stroke-width="${2+5*w}" stroke-linecap="round"/>`;
+      s+=`<path d="M${cxm+d*(28*w+8)} ${Y} l${-d*12} -7 v14z" fill="${gold}"/>`}});
+  for(let i=0;i<N;i++){const r=8+12*Math.sqrt(o.occ[i]);const fl=(flash===i&&performance.now()-flashT<700);
+    s+=`<circle cx="${X[i]}" cy="${Y}" r="20" fill="none" stroke="${fl?css("--warn"):line}" stroke-width="${fl?3:1.5}"/><circle cx="${X[i]}" cy="${Y}" r="${r.toFixed(1)}" fill="${gold}" opacity="${(0.25+0.75*o.occ[i]).toFixed(2)}"/>`;
+    s+=`<text x="${X[i]}" y="${Y+40}" fill="${ink}" font-size="13" text-anchor="middle" font-family="IBM Plex Sans">site ${i}  ${o.occ[i].toFixed(2)}</text>`}
+  svg.innerHTML=s}
+let hist=[];function resetTrace(){hist=[]}
+function drawTrace(){const W=cv.clientWidth,Ht=cv.clientHeight,dpr=devicePixelRatio||1;if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=Ht*dpr}
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Ht);const sc=Ht/2/3.2,mid=Ht/2;
+  cx.strokeStyle=css("--line");cx.setLineDash([4,4]);[P.theta,-P.theta].forEach(v=>{cx.beginPath();cx.moveTo(0,mid-v*sc);cx.lineTo(W,mid-v*sc);cx.stroke()});cx.setLineDash([]);
+  const cols=[css("--peri"),css("--gold"),css("--mute")];
+  for(let n=0;n<3;n++){cx.strokeStyle=cols[n];cx.lineWidth=n===1?2:1.2;cx.beginPath();
+    hist.forEach((h,i)=>{const x=W-(hist.length-1-i)*2,y=mid-Math.max(-3.2,Math.min(3.2,h[n]))*sc;i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}}
+const dia=document.getElementById("diamond");
+const shells=[0,1,2,3,4].map(w=>[...Array(D).keys()].filter(k=>weight(k)===w));
+dia.innerHTML=shells.map(sh=>`<div class="shell">${sh.map(k=>`<button class="ket" data-k="${k}" aria-label="restart from ${label(k)}"><b>|${label(k)}⟩</b><span id="kf${k}">–</span></button>`).join("")}</div>`).join("");
+dia.addEventListener("click",e=>{const b=e.target.closest(".ket");if(b)reset(+b.dataset.k)});
+function drawVoices(v,o){const gold=css("--gold");
+  for(let k=0;k<D;k++){const el=dia.querySelector(`[data-k="${k}"]`),fe=document.getElementById("kf"+k);
+    if(tuning==="laplace"){const a=k<4?v.amp[k]:0;el.style.boxShadow=`inset 0 0 0 999px rgba(201,164,76,${(0.75*a*a).toFixed(3)})`;fe.textContent=k<4?(k?`mode ${k}`:"ground")+" "+Math.round(v.f[k]):"";}
+    else{const p=o.pop[k];el.style.boxShadow=`inset 0 0 0 999px rgba(201,164,76,${(0.8*Math.sqrt(p)).toFixed(3)})`;fe.textContent=Math.round(v.f[k])+" Hz"}}
+  document.getElementById("voiceTitle").textContent=tuning==="laplace"?"Four modes of the entanglement body":"Sixteen voices"}
+
+// ---------- controls
+function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale==="log";
+  const toPos=v=>isLog?(v<=0?0:Math.log10(v/0.01)/Math.log10(max/0.01)*1000):v,fromPos=p=>isLog?(p<=0?0:0.01*Math.pow(max/0.01,p/1000)):p;
+  const d=document.createElement("div");d.className="ctl";
+  d.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" min="${isLog?0:min}" max="${isLog?1000:max}" step="${isLog?1:step}"><output id="o_${key}"></output>`;
+  host.appendChild(d);const inp=d.querySelector("input"),out=d.querySelector("output");
+  const show=()=>{out.textContent=P[key].toFixed(P[key]>=10||key==="f0"?0:2)};
+  inp.value=toPos(P[key]);show();inp.addEventListener("input",()=>{P[key]=+(+fromPos(+inp.value)).toFixed(4);show();onParam(key)});
+  return {sync:()=>{inp.value=toPos(P[key]);show()}}}
+const ctls=[];SPEC.main.forEach(s=>ctls.push(slider(document.getElementById("mainCtl"),s)));
+SPEC.law.forEach(s=>ctls.push(slider(document.getElementById("lawCtl"),s)));
+SPEC.sound.forEach(s=>ctls.push(slider(document.getElementById("soundCtl"),s)));
+function onParam(k){if(/^J|^h/.test(k))buildH();if(ctx){droneBus.gain.setTargetAtTime(P.drone*0.25,ctx.currentTime,0.05);pluckBus.gain.setTargetAtTime(P.pluck*0.6,ctx.currentTime,0.05);master.gain.setTargetAtTime(P.vol,ctx.currentTime,0.05)}save()}
+const PRESETS=[["Coherent",{gamma:0},"1000"],["Lightly dephased",{gamma:0.3},"1000"],["Dephased",{gamma:3},"1000"],["Watched",{gamma:60},"1000"],
+  ["Hexany",{gamma:0},"1100"],["Uneven law",{gamma:0,J01:3,J12:1,J23:3},"1000"],["Default law",{J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,speed:1},"1000"]];
+const pr=document.getElementById("presets");pr.innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join("");
+pr.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const [,vals,k]=PRESETS[+b.dataset.i];Object.assign(P,vals);ctls.forEach(c=>c.sync());buildH();reset(parseInt(k.split("").reverse().join(""),2));save()});
+const tsel=document.getElementById("tuning");tsel.value=tuning;tsel.addEventListener("change",()=>{tuning=tsel.value;save()});
+const playBtn=document.getElementById("play");
+playBtn.addEventListener("click",async()=>{try{if(!ctx)startAudio();if(playing){await ctx.suspend();playing=false;playBtn.textContent="Play"}else{await ctx.resume();playing=true;playBtn.textContent="Pause"}}catch(e){playBtn.textContent="Audio blocked"}});
+let plucks=0,lastMeas="–";
+document.getElementById("measure").addEventListener("click",()=>{const s=measure();lastMeas="|"+label(s)+"⟩";const o=observe();
+  flash=[0,1,2,3].reduce((a,i)=>o.occ[i]>o.occ[a]?i:a,0);flashT=performance.now();const v=voices(o);bell(tuning==="laplace"?v.f[1]*2:v.f[s]||P.f0*2)});
+
+// ---------- loop
+buildH();reset(1);let armed=[true,true,true],last=performance.now();
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(playing||!ctx)advance(dt*P.speed);
+  const o=observe(),v=voices(o);
+  o.cur.forEach((I,n)=>{if(armed[n]&&Math.abs(I)>=P.theta){armed[n]=false;plucks++;const tgt=1<<(I>0?n+1:n);
+      const f=tuning==="laplace"?2*v.f[1+[1,2,3].reduce((a,m)=>v.amp[m]>v.amp[a]?m:a,1)-1]:(tuning==="overtone"?2*v.f[tgt]:v.f[tgt]);
+      pluck(f,Math.min(1,Math.abs(I)/Math.max(P.J01,P.J12,P.J23,0.1)),Math.sign(I))}
+    else if(!armed[n]&&Math.abs(I)<P.theta/2)armed[n]=true});
+  if(ctx&&playing){const t=ctx.currentTime;for(let k=0;k<D;k++){const f=v.f[k]||P.f0;osc[k].frequency.setTargetAtTime(f,t,0.03);gains[k].gain.setTargetAtTime(v.amp[k]*0.5,t,0.03)}}
+  hist.push(o.cur.slice());if(hist.length>600)hist.shift();
+  drawChain(o);drawTrace();drawVoices(v,o);
+  document.getElementById("sPur").textContent=o.pur.toFixed(2);document.getElementById("sPl").textContent=plucks;document.getElementById("sMeas").textContent=lastMeas;
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

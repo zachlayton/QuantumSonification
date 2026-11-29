@@ -135,10 +135,19 @@ def concurrence(r: np.ndarray) -> float:
     return float(max(0.0, ev[0] - ev[1] - ev[2] - ev[3]))
 
 
-def concurrence_matrix(rho: np.ndarray) -> np.ndarray:
+def concurrence_matrix(rho: np.ndarray, exact: bool = False) -> np.ndarray:
+    """Pairwise concurrence.  The chain conserves excitation number, so every
+    two-site reduced state is an X-state with no |00><11| coherence and
+    C = 2 max(0, |rho_{01,10}| - sqrt(rho_00 rho_11))  (fast, used live);
+    exact=True runs the general Wootters formula instead."""
     c = np.zeros((N_SITES, N_SITES))
     for a, b in combinations(range(N_SITES), 2):
-        c[a, b] = c[b, a] = concurrence(reduced_pair(rho, a, b))
+        r = reduced_pair(rho, a, b)
+        if exact:
+            v = concurrence(r)
+        else:
+            v = max(0.0, 2 * (abs(r[1, 2]) - np.sqrt(max(r[0, 0].real, 0) * max(r[3, 3].real, 0))))
+        c[a, b] = c[b, a] = v
     return c
 
 
