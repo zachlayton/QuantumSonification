@@ -53,6 +53,13 @@ unchanged.
   model, all four tunings, sliders for each coupling, site fields, γ, θ, κ,
   speed, f₀, presets, tap-a-ket reset, and "Psyche's lamp" (projective site
   measurement). Matches the Python model to 1e-6.
+  Mixer: drone and pluck channels with post-fader sends to three aux buses:
+  convolution reverb (living body: IR rebuilt from the current voices every
+  few seconds and crossfaded between two convolvers; modal snapshot; hall;
+  or a loaded IR file), fuzz (tanh drive, tone, optional cab IR file, e.g. a
+  TONE3000 IR), and a ring modulator whose carrier is n·f₀, so overtone-tuned
+  voices produce only harmonic sidebands. Fuzz and ring returns can feed the
+  reverb.
 * `python -m coherent_flow_v1.realtime --send 127.0.0.1:57120 --listen 9010`
   — OSC engine for Max / SuperCollider; see the module docstring for the
   address map (`/flow/ket/amp`, `/flow/ket/freq`, `/flow/pluck`, `/flow/param`,
