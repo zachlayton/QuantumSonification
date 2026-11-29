@@ -1,6 +1,7 @@
 """Three ways to give the 16 kets (or the body they strike) a pitch.
 
-overtone  ket k -> (k+1) * f0, the 16-voice oscillator's convention.
+overtone  ket -> (QMW index + 1) * f0, the 16-voice oscillator's convention
+          (q0 = most significant bit: |1000> is harmonic 9).
 wilson    ket k -> its Combination-Product-Set tone.  A weight-w ket is a
           vertex of the w)4 CPS on the factors (default 1,3,5,7); shells sit in
           separate octave registers, so excitation-number conservation is heard
@@ -31,7 +32,11 @@ from wilson_quantum_geometry_v1 import CombinationProductSet  # noqa: E402
 
 
 def overtone_frequencies(f0: float = 110.0) -> np.ndarray:
-    return f0 * (np.arange(DIM) + 1.0)
+    """Indexed by this package's ket index; harmonic = QMW index + 1, the
+    16-voice oscillator's convention (q0 = most significant bit), so
+    |1000> -> 9 f0, |0100> -> 5 f0, |0010> -> 3 f0, |0001> -> 2 f0."""
+    big = np.array([sum(((k >> i) & 1) << (N_SITES - 1 - i) for i in range(N_SITES)) for k in range(DIM)])
+    return f0 * (big + 1.0)
 
 
 def wilson_frequencies(factors=(1, 3, 5, 7), f0: float = 110.0) -> np.ndarray:

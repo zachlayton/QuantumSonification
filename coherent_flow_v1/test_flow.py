@@ -109,3 +109,30 @@ def test_realtime_engine_matches_offline():
     assert plucks > 3
     s = eng.measure()
     assert np.isclose(eng.frame()["purity"], 1.0)
+
+
+def test_physics_frame_export_matches_density_engine():
+    from coherent_flow_v1.frame import to_physics_frame, to_qmw_order, qmw_index
+    from coherent_flow_v1.model import hamiltonian
+    from density.density_matrix_engine_4q import DensityMatrixEngine
+    from qmw.projectors.granular import QuantumGranularProjector
+    tr = evolve("1000", J=3.0, gamma=0.3)            # the 2048-frame, 12 s reference shape
+    fr = to_physics_frame(tr, "1000")
+    assert fr.samples == 2048 and fr.hilbert_dim == 16
+    assert qmw_index(ket("1000")) == 8 and np.isclose(fr.rho[0, 8, 8], 1)
+    v = fr.validate_quantum()
+    assert v["trace_error_max"] < 1e-9 and v["positive_semidefinite"]
+    h_big = to_qmw_order(hamiltonian(3.0))
+    for n in (100, 700, 1500):
+        ref = DensityMatrixEngine._exchange_edge_currents(h_big, fr.rho[n])
+        assert np.allclose(fr.observables["edge_currents"][n], ref, atol=1e-9)
+        # engine reads populations from Bloch z: (1 - <Z>)/2
+        assert np.allclose(fr.observables["site_populations"][n], 0.5 * (1 - fr.observables["pauli_z"][n]))
+    g = QuantumGranularProjector().project(fr)
+    assert g is not None
+
+
+def test_overtone_follows_qmw_oscillator():
+    from coherent_flow_v1.tunings import overtone_frequencies
+    f = overtone_frequencies(110.0)
+    assert [f[ket(s)] / 110 for s in ("1000", "0100", "0010", "0001")] == [9, 5, 3, 2]

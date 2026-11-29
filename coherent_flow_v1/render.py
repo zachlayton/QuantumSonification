@@ -107,7 +107,7 @@ def render_section(tr: Trajectory, tuning: str, theta: float, f0: float = 110.0,
             if tuning == "cube":
                 f = freqs[min(int(np.searchsorted(tr.t, t_ev)), len(freqs) - 1), target]
             else:
-                f = freqs[target] * (2 if tuning == "overtone" else 1)
+                f = freqs[target]
         strength = min(1.0, abs(peak) / tr.J)
         p = _pluck(f, strength, n) * (0.35 + 0.65 * strength)
         l, r = _pan(0.8 if peak > 0 else 0.2)
