@@ -89,6 +89,7 @@ h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
           <select id="irType" aria-label="Impulse response">
             <option value="living">Living body (state rebuilds the IR)</option>
             <option value="body">Modal body (snapshot)</option>
+            <option value="chamber">Chamber (inhabited interior)</option>
             <option value="hall">Hall (diffuse tail)</option>
             <option value="file">Loaded file</option>
           </select>
@@ -96,10 +97,16 @@ h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
           <label class="row" style="gap:6px;font-size:14px;color:var(--mute)">IR file <input type="file" id="irFile" accept="audio/*" style="max-width:190px;font-size:13px"></label>
         </div>
         <div id="revCtl"></div>
+        <p class="note" id="chamberNote">Body: how a modelled form rings between a point of excitation and a point of listening. Chamber: what reaches your ears inside an enclosure (air volume, walls and their absorption, where source and listener stand). Image-source early reflections plus a Sabine tail.</p>
       </details>
       <details><summary>Fuzz and cab IR</summary><div id="fuzzCtl"></div>
         <div class="row" style="margin:6px 0"><label class="row" style="gap:6px;font-size:14px;color:var(--mute)">Cab IR (e.g. a TONE3000 IR .wav) <input type="file" id="cabFile" accept="audio/*" style="max-width:190px;font-size:13px"></label>
         <button id="cabClear">No cab</button></div><p class="note" id="cabNote">No cab loaded: fuzz runs straight.</p></details>
+      <details><summary>Gabor clouds (granular)</summary><div id="cloudCtl"></div>
+        <div class="row" style="margin:6px 0"><button id="freeze">Freeze</button></div>
+        <p class="note">Gaussian-windowed grains: each grain is a Gaussian wave packet, Gabor’s acoustical quantum. Texture sets the Gaussian width; Regularity runs from a periodic grain train (antibunched) to Poisson onsets (coherent-state statistics). Quantum drive lets the state steer position, density and rate.</p></details>
+      <details><summary>Gaussian field</summary><div id="fieldCtl"></div>
+        <p class="note">Sixteen bands of Gaussian noise, one per spherical-harmonic mode up to third order (ACN 0–15 ↔ QMW ket index 0–15). Each mode’s variance is its ket’s probability plus a vacuum floor ∝ 1/ω, like the ground state of a free field. Two virtual microphones on the sphere decode it to stereo; Rotate turns them.</p></details>
       <details><summary>Ring modulator</summary><div id="ringCtl"></div>
         <p class="note" id="ringNote"></p></details>
       <p class="note">Rhythm = crossings of ±θ by the link currents 2J·Im Tr(ρσ⁺σ⁻). Cube tuning: kets on a 4-cube, edges along qubit i weighted 1+κ·Eᵢ, Eᵢ its summed concurrence; ket k sounds at 2f₀√(1+λₖ). On iPhone, turn off silent mode to hear it.</p>
@@ -114,17 +121,25 @@ const bit=(k,i)=>(k>>i)&1, label=k=>[0,1,2,3].map(i=>bit(k,i)).join(''), weight=
 const WILSON=[1,2,3,4,2.5,6.666667,5,8,3.5,4.666667,7,11.2,5.833333,9.333333,14,16];
 const P={J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,f0:110,speed:1,drone:0.5,pluck:0.7,vol:0.8,
   dRev:0.3,dFuzz:0,dRing:0,pRev:0.4,pFuzz:0,pRing:0,revRet:0.7,fuzzRet:0.6,ringRet:0.6,fuzzToRev:0.25,ringToRev:0.3,
-  t60:4,irRefresh:4,drive:0.5,tone:3500,ringN:3};
+  t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
+  dClouds:0,pClouds:0.3,field:0,fRev:0.3,fFuzz:0,fRing:0,fClouds:0,cloudsRet:0.7,cloudsToRev:0.3,
+  cPos:0.3,cSize:0.15,cPitch:0,cDens:12,cTex:0.5,cJit:1,cSpread:0.7,cFb:0.2,cDrive:0.5,
+  fBw:12,fVac:0.3,fRot:0.03};
 const SPEC={
   main:[["gamma","Dephasing γ",0,60,0.01,"log"],["theta","Threshold θ",0.05,3,0.01],["kappa","Entanglement κ",0,6,0.05],["speed","Time ×",0.1,4,0.05]],
   law:[["J01","J  0–1",0,8,0.05],["J12","J  1–2",0,8,0.05],["J23","J  2–3",0,8,0.05],["h0","field h0",-6,6,0.05],["h1","field h1",-6,6,0.05],["h2","field h2",-6,6,0.05],["h3","field h3",-6,6,0.05]],
   sound:[["f0","f₀ Hz",55,220,1],["drone","Drone",0,1,0.01],["pluck","Plucks",0,1,0.01],["vol","Volume",0,1,0.01]],
   send:[["drone","Drone level",0,1,0.01],["dRev","Drone → reverb",0,1,0.01],["dFuzz","Drone → fuzz",0,1,0.01],["dRing","Drone → ring",0,1,0.01],
-        ["pluck","Pluck level",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["pRing","Plucks → ring",0,1,0.01]],
-  ret:[["revRet","Reverb return",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01]],
-  rev:[["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5]],
+        ["dClouds","Drone → clouds",0,1,0.01],
+        ["pluck","Pluck level",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],
+        ["field","Field level",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fRing","Field → ring",0,1,0.01],["fClouds","Field → clouds",0,1,0.01]],
+  ret:[["revRet","Reverb return",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01]],
+  rev:[["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
   fuzz:[["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
-  ring:[["ringN","Carrier n × f₀",1,16,1]]};
+  ring:[["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
+  cloud:[["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
+         ["cTex","Texture (σ)",0,1,0.01],["cJit","Regularity → Poisson",0,1,0.01],["cSpread","Spread",0,1,0.01],["cFb","Feedback",0,0.9,0.01],["cDrive","Quantum drive",0,1,0.01]],
+  field:[["fBw","Band Q",2,60,0.5],["fVac","Vacuum floor",0,1,0.01],["fRot","Rotate Hz",0,0.5,0.005]]};
 try{Object.assign(P,JSON.parse(localStorage.getItem("cflow")||"{}"))}catch(e){}
 let tuning="cube"; try{tuning=localStorage.getItem("cflowT")||"cube"}catch(e){}
 const save=()=>{try{localStorage.setItem("cflow",JSON.stringify(P));localStorage.setItem("cflowT",tuning)}catch(e){}};
@@ -192,10 +207,48 @@ function voices(o){ // -> {f[16], amp[16], n}
 // ---------- audio
 let ctx=null,master,droneBus,pluckBus,osc=[],gains=[],pans=[],playing=false;
 let S={},A={},convs=[],xf=[],activeConv=0,shaper,toneF,carrier,lastV=null,irTimer=null,fileIR=null;
+let field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
+const CLOUD_SRC=`class GaborClouds extends AudioWorkletProcessor{
+ static get parameterDescriptors(){return[{name:"pos",defaultValue:.3},{name:"size",defaultValue:.15},{name:"rate",defaultValue:1},{name:"dens",defaultValue:12},
+  {name:"tex",defaultValue:.5},{name:"jit",defaultValue:1},{name:"spread",defaultValue:.7},{name:"fb",defaultValue:.2},{name:"freeze",defaultValue:0}]}
+ constructor(){super();this.L=Math.floor(sampleRate*4);this.b=[new Float32Array(this.L),new Float32Array(this.L)];this.w=0;this.g=[];this.next=0;this.lo=0;this.ro=0}
+ process(ins,outs,p){const i=ins[0],o=outs[0],n=o[0].length,v=k=>p[k][0];
+  const size=Math.max(.005,v("size")),rate=v("rate"),dens=Math.max(.1,v("dens")),jit=v("jit"),sp=v("spread"),fb=v("fb"),frz=v("freeze")>.5;
+  const sig=.06+.44*v("tex"),len=Math.floor(size*sampleRate);
+  for(let s=0;s<n;s++){
+   if(!frz){const a=(i[0]?i[0][s]:0)+fb*this.lo,b=(i[1]?i[1][s]:(i[0]?i[0][s]:0))+fb*this.ro;this.b[0][this.w]=Math.tanh(a);this.b[1][this.w]=Math.tanh(b);this.w=(this.w+1)%this.L}
+   if(--this.next<=0&&this.g.length<64){const back=v("pos")*(this.L-2*len*Math.max(1,rate))+len*Math.max(1,rate)+16;
+     const pan=.5+(Math.random()-.5)*sp;this.g.push({p:(this.w-back+this.L*4)%this.L,k:0,len,rate,gl:Math.cos(pan*Math.PI/2),gr:Math.sin(pan*Math.PI/2)});
+     const mean=sampleRate/dens;this.next=Math.max(1,Math.round(mean*((1-jit)+jit*(-Math.log(1-Math.random())))))}
+   let l=0,r=0;for(let j=this.g.length-1;j>=0;j--){const G=this.g[j],x=G.k/G.len-.5,w=Math.exp(-.5*(x/sig)*(x/sig))*(1-Math.abs(2*x)**8);
+     const q=G.p%this.L,q0=Math.floor(q),fr=q-q0,q1=(q0+1)%this.L,sl=this.b[0][q0]*(1-fr)+this.b[0][q1]*fr,sr=this.b[1][q0]*(1-fr)+this.b[1][q1]*fr;
+     l+=w*sl*G.gl;r+=w*sr*G.gr;G.p+=G.rate;if(++G.k>=G.len)this.g.splice(j,1)}
+   const norm=1/Math.sqrt(1+dens*size*.5);this.lo=l*norm;this.ro=r*norm;o[0][s]=this.lo;if(o[1])o[1][s]=this.ro}
+  return true}}
+registerProcessor("gabor-clouds",GaborClouds);`;
+// real spherical harmonics, ACN / SN3D, order 3
+function sh16(az,el){const x=Math.cos(el)*Math.cos(az),y=Math.cos(el)*Math.sin(az),z=Math.sin(el),r3=Math.sqrt(3),r15=Math.sqrt(15);
+  return[1,y,z,x,r3*x*y,r3*y*z,.5*(3*z*z-1),r3*x*z,r3/2*(x*x-y*y),Math.sqrt(5/8)*y*(3*x*x-y*y),r15*x*y*z,Math.sqrt(3/8)*y*(5*z*z-1),.5*z*(5*z*z-3),Math.sqrt(3/8)*x*(5*z*z-1),r15/2*z*(x*x-y*y),Math.sqrt(5/8)*x*(x*x-3*y*y)]}
+const QMW_LITTLE=[...Array(16).keys()].map(n=>((n>>3)&1)|(((n>>2)&1)<<1)|(((n>>1)&1)<<2)|((n&1)<<3)); // ACN n -> little ket
 let irType="living"; try{irType=localStorage.getItem("cflowIR")||"living"}catch(e){}
 const G=(v=1)=>{const g=ctx.createGain();g.gain.value=v;return g};
 function fuzzCurve(d){const n=2048,c=new Float32Array(n),k=1+d*60,t=Math.tanh(k);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/t}return c}
-function buildIR(kind,v){const sr=ctx.sampleRate,T=Math.min(P.t60*1.1,8),n=Math.max(256,Math.floor(sr*T)),buf=ctx.createBuffer(2,n,sr);
+function chamberIR(){const sr=ctx.sampleRate,c=343,Lx=9*P.chSize,Ly=6.5*P.chSize,Lz=4.2*P.chSize,a=P.chAbs,beta=Math.sqrt(1-a);
+  const V=Lx*Ly*Lz,Sa=2*(Lx*Ly+Lx*Lz+Ly*Lz),T60=Math.min(12,0.161*V/(a*Sa)),T=Math.min(T60*1.1,8),n=Math.floor(sr*T),buf=ctx.createBuffer(2,n,sr);
+  const src=[0.22*Lx,0.5*Ly,1.2],lx=(0.1+0.8*P.chListen)*Lx,early=0.12+0.05*P.chSize,K=Math.ceil(c*early/Math.min(Lx,Ly,Lz))+1;
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch),L=[lx,0.5*Ly+(ch?0.09:-0.09),1.6];
+    for(let i=-K;i<=K;i++)for(let j=-K;j<=K;j++)for(let k=-K;k<=K;k++)for(let q=0;q<8;q++){
+      const sx=(q&1?-1:1),sy=(q&2?-1:1),sz=(q&4?-1:1);const X=2*i*Lx+sx*src[0],Y=2*j*Ly+sy*src[1],Z=2*k*Lz+sz*src[2];
+      const r=Math.hypot(X-L[0],Y-L[1],Z-L[2]),t=r/c;if(t>early)continue;
+      const order=Math.abs(2*i-(sx<0?1:0))+Math.abs(2*j-(sy<0?1:0))+Math.abs(2*k-(sz<0?1:0)),idx=Math.floor(t*sr);
+      if(idx<n)d[idx]+=Math.pow(beta,order)/Math.max(r,0.3)}
+    // diffuse tail: Sabine decay, darkening with time (air and wall absorption)
+    const dec=6.9/(sr*T60),i0=Math.floor(early*0.6*sr);let lp=0;const tailAmp=0.25*Math.pow(beta,3)/Math.sqrt(V/100);
+    for(let i=i0;i<n;i++){const tt=(i-i0)/sr,coef=Math.min(0.97,0.15+0.8*tt/T60);lp=coef*lp+(1-coef)*(Math.random()*2-1);
+      d[i]+=lp*tailAmp*Math.exp(-dec*(i-i0))*Math.min(1,(i-i0)/(0.03*sr))}}
+  const el=document.getElementById("chamberNote");if(el)el.textContent=`Chamber ${Lx.toFixed(1)}×${Ly.toFixed(1)}×${Lz.toFixed(1)} m, Sabine T60 ≈ ${T60.toFixed(1)} s. Body: how a modelled form rings between excitation and listening points. Chamber: what reaches your ears inside an enclosure: air volume, walls and their absorption, where source and listener stand.`;
+  return buf}
+function buildIR(kind,v){if(kind==="chamber")return chamberIR();const sr=ctx.sampleRate,T=Math.min(P.t60*1.1,8),n=Math.max(256,Math.floor(sr*T)),buf=ctx.createBuffer(2,n,sr);
   const noiseAmp=kind==="hall"?1:0.12,dec=6.9/(sr*P.t60);
   for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);
     for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*noiseAmp*Math.exp(-dec*i);
@@ -211,7 +264,8 @@ function setIR(buf){if(!ctx)return;const next=1-activeConv,t=ctx.currentTime;con
   xf[activeConv].gain.setValueAtTime(xf[activeConv].gain.value,t);xf[activeConv].gain.linearRampToValueAtTime(0,t+1.2);activeConv=next}
 function refreshIR(){if(!ctx)return;if(irType==="file"){if(fileIR)setIR(fileIR);return}setIR(buildIR(irType,lastV))}
 function scheduleIR(){clearInterval(irTimer);if(irType==="living")irTimer=setInterval(()=>{if(playing)refreshIR()},P.irRefresh*1000)}
-function ringNote(){const el=document.getElementById("ringNote");if(!el)return;const c=P.ringN*P.f0;
+function ringNote(){const el=document.getElementById("ringNote");if(!el)return;const c=P.ringN*P.f0*Math.pow(2,P.ringFine/1200);
+  el.textContent=`Carrier ${c.toFixed(1)} Hz = ${P.ringN}·f₀${P.ringFine?` ${P.ringFine>0?"+":""}${P.ringFine.toFixed(1)}¢ (sidebands now beat against the harmonics)`:""}. Amount 0 passes the input, ½ is amplitude modulation, 1 is pure ring.`;return;
   el.textContent=`Carrier ${c.toFixed(1)} Hz = ${P.ringN}·f₀. A voice at m·f₀ splits into (m±${P.ringN})·f₀, so with Overtone tuning every sideband is a harmonic of f₀. Wilson, Cube and Laplace voices give non-integer sidebands, a useful contrast.`}
 const panOf=k=>{if(!k)return 0;let s=0,c=0;for(let i=0;i<N;i++)if(bit(k,i)){s+=i;c++}return (s/c)/1.5-1};
 function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -229,6 +283,28 @@ function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)()
   A.ringRet=G(P.ringRet);A.ringIn.connect(A.vca).connect(A.ringRet).connect(master);A.ringToRev=G(P.ringToRev);A.ringRet.connect(A.ringToRev).connect(A.revIn);
   // post-fader sends
   [["dRev",droneBus,"revIn"],["dFuzz",droneBus,"fuzzIn"],["dRing",droneBus,"ringIn"],["pRev",pluckBus,"revIn"],["pFuzz",pluckBus,"fuzzIn"],["pRing",pluckBus,"ringIn"]]
+    .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
+  // ring amount: vca gain = (1-amt) + amt*carrier
+  A.vca.gain.value=1-P.ringAmt;A.carAmt=G(P.ringAmt);carrier.disconnect();carrier.connect(A.carAmt).connect(A.vca.gain);carrier.detune.value=P.ringFine;
+  // Gaussian field: 16 band-passed Gaussian noises weighted by real SH at two virtual mics
+  const nb=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),nd=nb.getChannelData(0);
+  for(let i=0;i<nd.length;i+=2){const u=Math.random()||1e-9,v=Math.random(),m=Math.sqrt(-2*Math.log(u));nd[i]=m*Math.cos(6.2832*v)*.25;if(i+1<nd.length)nd[i+1]=m*Math.sin(6.2832*v)*.25}
+  A.fieldBus=G(P.field);const mrg=ctx.createChannelMerger(2);mrg.connect(A.fieldBus);A.fieldBus.connect(master);
+  for(let n=0;n<16;n++){const src=ctx.createBufferSource();src.buffer=nb;src.loop=true;const b1=ctx.createBiquadFilter(),b2=ctx.createBiquadFilter();
+    [b1,b2].forEach(b=>{b.type="bandpass";b.Q.value=P.fBw;b.frequency.value=220});const g=G(0),gl=G(0),gr=G(0);
+    src.connect(b1).connect(b2).connect(g);g.connect(gl).connect(mrg,0,0);g.connect(gr).connect(mrg,0,1);src.start(0,Math.random()*3.9);field.push({b1,b2,g,gl,gr})}
+  // clouds
+  A.cloudsIn=G(1);A.cloudsRet=G(P.cloudsRet);A.cloudsToRev=G(P.cloudsToRev);A.cloudsRet.connect(master);A.cloudsRet.connect(A.cloudsToRev).connect(A.revIn);
+  (async()=>{try{const url=URL.createObjectURL(new Blob([CLOUD_SRC],{type:"application/javascript"}));await ctx.audioWorklet.addModule(url);
+    cloudNode=new AudioWorkletNode(ctx,"gabor-clouds",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});A.cloudsIn.connect(cloudNode).connect(A.cloudsRet)}
+    catch(e){ // fallback: same processor on a ScriptProcessor
+      const Cls=new Function("AudioWorkletProcessor","registerProcessor","sampleRate",CLOUD_SRC+";return GaborClouds;")(class{},()=>{},ctx.sampleRate);
+      const inst=new Cls(),params=new Map();Cls.parameterDescriptors.forEach(d=>{const o={value:d.defaultValue,setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v}};params.set(d.name,o)});
+      const sp=ctx.createScriptProcessor(1024,2,2),pv={};
+      sp.onaudioprocess=ev=>{params.forEach((o,k)=>pv[k]=[o.value]);const ib=ev.inputBuffer,ob=ev.outputBuffer;
+        inst.process([[ib.getChannelData(0),ib.getChannelData(1)]],[[ob.getChannelData(0),ob.getChannelData(1)]],pv)};
+      cloudNode={parameters:params,node:sp};A.cloudsIn.connect(sp).connect(A.cloudsRet)}})();
+  [["dClouds",droneBus,"cloudsIn"],["pClouds",pluckBus,"cloudsIn"],["fRev",A.fieldBus,"revIn"],["fFuzz",A.fieldBus,"fuzzIn"],["fRing",A.fieldBus,"ringIn"],["fClouds",A.fieldBus,"cloudsIn"]]
     .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
   convs[0].buffer=buildIR(irType==="file"?"hall":irType,lastV);scheduleIR();
   const wave=ctx.createPeriodicWave(new Float32Array([0,0,0,0]),new Float32Array([0,1,0.18,0.08]));
@@ -277,19 +353,22 @@ function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale
   const d=document.createElement("div");d.className="ctl";
   d.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" min="${isLog?0:min}" max="${isLog?1000:max}" step="${isLog?1:step}"><output id="o_${key}"></output>`;
   host.appendChild(d);const inp=d.querySelector("input"),out=d.querySelector("output");
-  const show=()=>{out.textContent=key==="ringN"?"× "+P[key]:P[key].toFixed(P[key]>=10||key==="f0"?0:2)};
+  const show=()=>{out.textContent=key==="ringN"?"× "+P[key]:key==="ringFine"?P[key].toFixed(1)+"¢":P[key].toFixed(P[key]>=10||key==="f0"?0:2)};
   inp.value=toPos(P[key]);show();inp.addEventListener("input",()=>{P[key]=+(+fromPos(+inp.value)).toFixed(4);show();onParam(key)});
   return {sync:()=>{inp.value=toPos(P[key]);show()}}}
 const ctls=[];SPEC.main.forEach(s=>ctls.push(slider(document.getElementById("mainCtl"),s)));
 SPEC.law.forEach(s=>ctls.push(slider(document.getElementById("lawCtl"),s)));
 SPEC.sound.forEach(s=>ctls.push(slider(document.getElementById("soundCtl"),s)));
-[["send","sendCtl"],["ret","retCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
+[["send","sendCtl"],["ret","retCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
 function onParam(k){if(/^J|^h/.test(k))buildH();
   if(ctx){const t=ctx.currentTime,set=(prm,v)=>prm.setTargetAtTime(v,t,0.05);
     set(droneBus.gain,P.drone*0.25);set(pluckBus.gain,P.pluck*0.6);set(master.gain,P.vol);
     for(const key in S)set(S[key].gain,P[key]);["revRet","fuzzRet","fuzzToRev","ringRet","ringToRev"].forEach(key=>set(A[key].gain,P[key]));
-    set(toneF.frequency,P.tone);set(carrier.frequency,P.ringN*P.f0);
+    set(toneF.frequency,P.tone);set(carrier.frequency,P.ringN*P.f0);set(carrier.detune,P.ringFine);
+    set(A.vca.gain,1-P.ringAmt);set(A.carAmt.gain,P.ringAmt);set(A.fieldBus.gain,P.field);set(A.cloudsRet.gain,P.cloudsRet);set(A.cloudsToRev.gain,P.cloudsToRev);
+    field.forEach(f=>{set(f.b1.Q,P.fBw);set(f.b2.Q,P.fBw)});
     if(k==="drive")shaper.curve=fuzzCurve(P.drive);if(k==="irRefresh")scheduleIR();
+    if(/^ch/.test(k)&&irType==="chamber"){clearTimeout(onParam.tc);onParam.tc=setTimeout(refreshIR,300)}
     if(k==="t60"&&irType!=="file"){clearTimeout(onParam.tt);onParam.tt=setTimeout(refreshIR,250)}}
   ringNote();save()}
 const PRESETS=[["Coherent",{gamma:0},"1000"],["Lightly dephased",{gamma:0.3},"1000"],["Dephased",{gamma:3},"1000"],["Watched",{gamma:60},"1000"],
@@ -307,6 +386,20 @@ function setCab(buf,name){const t=ctx.currentTime;if(buf){A.cab.buffer=buf;A.cab
 document.getElementById("cabFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{if(!ctx)startAudio();
   setCab(await ctx.decodeAudioData(await f.arrayBuffer()),f.name)}catch(err){e.target.value="";document.getElementById("cabNote").textContent="That file could not be decoded as audio."}});
 document.getElementById("cabClear").addEventListener("click",()=>{if(ctx)setCab(null);document.getElementById("cabFile").value=""});
+document.getElementById("freeze").addEventListener("click",e=>{cloudFrozen=!cloudFrozen;e.target.textContent=cloudFrozen?"Unfreeze":"Freeze";
+  if(cloudNode)cloudNode.parameters.get("freeze").setValueAtTime(cloudFrozen?1:0,ctx.currentTime)});
+function updateFieldAndClouds(o,v,now){if(!ctx||!playing)return;const t=ctx.currentTime,set=(prm,x)=>prm.setTargetAtTime(x,t,0.04);
+  const rot=2*Math.PI*P.fRot*now/1000,el=0.26,yl=sh16(rot+Math.PI/4,el),yr=sh16(rot-Math.PI/4,el);
+  const fs=v.f.filter(x=>x>0),fmin=fs.length?Math.min(...fs):P.f0;
+  field.forEach((F,n)=>{const k=QMW_LITTLE[n],f=v.f[k]||0;if(f>0){set(F.b1.frequency,f);set(F.b2.frequency,f)}
+    const pk=tuning==="laplace"?(k<4?v.amp[k]**2:0):o.pop[k],gn=f>0?Math.sqrt(pk+P.fVac*fmin/f)*0.9:0;
+    set(F.g.gain,gn);set(F.gl.gain,yl[n]/4);set(F.gr.gain,yr[n]/4)});
+  if(cloudNode){const c=P.cDrive,prm=k=>cloudNode.parameters.get(k);
+    const center=(o.occ[1]+2*o.occ[2]+3*o.occ[3])/3/Math.max(1e-9,o.occ.reduce((a,b)=>a+b,0));
+    const act=Math.min(1,o.cur.reduce((a,x)=>a+Math.abs(x),0)/Math.max(P.J01,P.J12,P.J23,0.1)/2),zbar=o.occ.reduce((a,x)=>a+(1-2*x),0)/4;
+    set(prm("pos"),Math.min(1,Math.max(0,(1-c)*P.cPos+c*center)));set(prm("size"),P.cSize);
+    set(prm("rate"),Math.pow(2,(P.cPitch+c*12*zbar*0.5)/12));set(prm("dens"),Math.max(0.5,P.cDens*((1-c)+c*(0.15+2*act))));
+    set(prm("tex"),P.cTex);set(prm("jit"),P.cJit);set(prm("spread"),P.cSpread);set(prm("fb"),P.cFb)}}
 ringNote();
 const tsel=document.getElementById("tuning");tsel.value=tuning;tsel.addEventListener("change",()=>{tuning=tsel.value;save()});
 const playBtn=document.getElementById("play");
@@ -325,6 +418,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
       pluck(f,Math.min(1,Math.abs(I)/Math.max(P.J01,P.J12,P.J23,0.1)),Math.sign(I))}
     else if(!armed[n]&&Math.abs(I)<P.theta/2)armed[n]=true});
   if(ctx&&playing){const t=ctx.currentTime;for(let k=0;k<D;k++){const f=v.f[k]||P.f0;osc[k].frequency.setTargetAtTime(f,t,0.03);gains[k].gain.setTargetAtTime(v.amp[k]*0.5,t,0.03)}}
+  updateFieldAndClouds(o,v,now);
   hist.push(o.cur.slice());if(hist.length>600)hist.shift();
   drawChain(o);drawTrace();drawVoices(v,o);
   document.getElementById("sPur").textContent=o.pur.toFixed(2);document.getElementById("sPl").textContent=plucks;document.getElementById("sMeas").textContent=lastMeas;

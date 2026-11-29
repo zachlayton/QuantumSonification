@@ -58,8 +58,22 @@ unchanged.
   few seconds and crossfaded between two convolvers; modal snapshot; hall;
   or a loaded IR file), fuzz (tanh drive, tone, optional cab IR file, e.g. a
   TONE3000 IR), and a ring modulator whose carrier is n·f₀, so overtone-tuned
-  voices produce only harmonic sidebands. Fuzz and ring returns can feed the
-  reverb.
+  voices produce only harmonic sidebands (amount control runs dry → AM → ring;
+  fine detune in cents). Fuzz and ring returns can feed the reverb.
+  Reverb IRs: living body, modal body, **chamber** (image-source early
+  reflections + Sabine tail for a shoebox room: size, wall absorption,
+  listener position — an inhabited interior rather than a resonant body),
+  hall, or file.
+  **Gabor clouds**: a Clouds-style granular aux (AudioWorklet, ScriptProcessor
+  fallback) with Gaussian grain windows — each grain a Gaussian wave packet —
+  position, size, pitch, density, texture (σ), regularity (periodic →
+  Poisson onsets), spread, feedback, freeze, and quantum drive (population
+  centre → position, current activity → density, ⟨Z⟩ → rate, after
+  qmw.projectors.granular). Not Mutable Instruments' code.
+  **Gaussian field** source: 16 band-passed Gaussian noises, one per real
+  spherical harmonic to 3rd order (ACN n ↔ QMW ket n), variance = ket
+  probability + vacuum floor ∝ 1/ω, decoded to stereo by two rotating
+  virtual microphones.
 * `python -m coherent_flow_v1.realtime --send 127.0.0.1:57120 --listen 9010`
   — OSC engine for Max / SuperCollider; see the module docstring for the
   address map (`/flow/ket/amp`, `/flow/ket/freq`, `/flow/pluck`, `/flow/param`,
