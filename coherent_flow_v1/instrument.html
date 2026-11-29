@@ -41,7 +41,10 @@ button.lamp{border-color:var(--warn);color:var(--warn)}
 .ctl label{font-size:14px;color:var(--mute)}
 .ctl output{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=range]{width:100%;accent-color:var(--gold);height:32px}
-details{margin-top:8px}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
+details{margin-top:8px}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 2px}.meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .1s}
+.hint{font-size:13px;color:var(--warn);margin:4px 0;min-height:0}.hint:empty{display:none}
+.ctl.dim{opacity:.4}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
 .stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
 .stats b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:500}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
@@ -82,9 +85,9 @@ h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
       <details><summary>The law: couplings and site fields</summary><div id="lawCtl"></div></details>
       <details><summary>Sound</summary><div id="soundCtl"></div></details>
       <h2 style="margin-top:16px">Mixer and aux</h2>
-      <details open><summary>Channel levels and sends</summary><div id="sendCtl"></div></details>
-      <details><summary>Aux returns</summary><div id="retCtl"></div></details>
-      <details><summary>Convolution reverb</summary>
+      <details open><summary>Channels</summary><div id="sendCtl"></div>
+        <p class="note">Level feeds both the dry path and every send; Dry sets only what goes straight out. Pull Dry down to hear an effect on its own.</p></details>
+      <details><summary>Convolution reverb</summary><div class="meter" aria-hidden="true"><i id="m_rev"></i></div><p class="hint" id="h_rev"></p>
         <div class="row" style="margin:6px 0">
           <select id="irType" aria-label="Impulse response">
             <option value="living">Living body (state rebuilds the IR)</option>
@@ -99,15 +102,15 @@ h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
         <div id="revCtl"></div>
         <p class="note" id="chamberNote">Body: how a modelled form rings between a point of excitation and a point of listening. Chamber: what reaches your ears inside an enclosure (air volume, walls and their absorption, where source and listener stand). Image-source early reflections plus a Sabine tail.</p>
       </details>
-      <details><summary>Fuzz and cab IR</summary><div id="fuzzCtl"></div>
+      <details><summary>Fuzz and cab IR</summary><div class="meter" aria-hidden="true"><i id="m_fuzz"></i></div><p class="hint" id="h_fuzz"></p><div id="fuzzCtl"></div>
         <div class="row" style="margin:6px 0"><label class="row" style="gap:6px;font-size:14px;color:var(--mute)">Cab IR (e.g. a TONE3000 IR .wav) <input type="file" id="cabFile" accept="audio/*" style="max-width:190px;font-size:13px"></label>
         <button id="cabClear">No cab</button></div><p class="note" id="cabNote">No cab loaded: fuzz runs straight.</p></details>
-      <details><summary>Gabor clouds (granular)</summary><div id="cloudCtl"></div>
+      <details><summary>Gabor clouds (granular)</summary><div class="meter" aria-hidden="true"><i id="m_cloud"></i></div><p class="hint" id="h_cloud"></p><div id="cloudCtl"></div>
         <div class="row" style="margin:6px 0"><button id="freeze">Freeze</button></div>
         <p class="note">Gaussian-windowed grains: each grain is a Gaussian wave packet, Gabor’s acoustical quantum. Texture sets the Gaussian width; Regularity runs from a periodic grain train (antibunched) to Poisson onsets (coherent-state statistics). Quantum drive lets the state steer position, density and rate.</p></details>
       <details><summary>Gaussian field</summary><div id="fieldCtl"></div>
         <p class="note">Sixteen bands of Gaussian noise, one per spherical-harmonic mode up to third order (ACN 0–15 ↔ QMW ket index 0–15). Each mode’s variance is its ket’s probability plus a vacuum floor ∝ 1/ω, like the ground state of a free field. Two virtual microphones on the sphere decode it to stereo; Rotate turns them.</p></details>
-      <details><summary>Ring modulator</summary><div id="ringCtl"></div>
+      <details><summary>Ring modulator</summary><div class="meter" aria-hidden="true"><i id="m_ring"></i></div><p class="hint" id="h_ring"></p><div id="ringCtl"></div>
         <p class="note" id="ringNote"></p></details>
       <p class="note">Rhythm = crossings of ±θ by the link currents 2J·Im Tr(ρσ⁺σ⁻). Cube tuning: kets on a 4-cube, edges along qubit i weighted 1+κ·Eᵢ, Eᵢ its summed concurrence; ket k sounds at 2f₀√(1+λₖ). On iPhone, turn off silent mode to hear it.</p>
       <p class="note">Living body: every few seconds the current voices (frequency × probability) are struck as damped modes to make a new impulse response, crossfaded in; Hades’ tail follows the state.</p>
@@ -121,7 +124,7 @@ const bit=(k,i)=>(k>>i)&1, label=k=>[0,1,2,3].map(i=>bit(k,i)).join(''), weight=
 const WILSON=[1,2,3,4,2.5,6.666667,5,8,3.5,4.666667,7,11.2,5.833333,9.333333,14,16];
 const P={J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,f0:110,speed:1,drone:0.5,pluck:0.7,vol:0.8,
   dRev:0.3,dFuzz:0,dRing:0,pRev:0.4,pFuzz:0,pRing:0,revRet:0.7,fuzzRet:0.6,ringRet:0.6,fuzzToRev:0.25,ringToRev:0.3,
-  t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
+  dDry:1,pDry:1,fDry:1,t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
   dClouds:0,pClouds:0.3,field:0,fRev:0.3,fFuzz:0,fRing:0,fClouds:0,cloudsRet:0.7,cloudsToRev:0.3,
   cPos:0.3,cSize:0.15,cPitch:0,cDens:12,cTex:0.5,cJit:1,cSpread:0.7,cFb:0.2,cDrive:0.5,
   fBw:12,fVac:0.3,fRot:0.03};
@@ -129,15 +132,11 @@ const SPEC={
   main:[["gamma","Dephasing γ",0,60,0.01,"log"],["theta","Threshold θ",0.05,3,0.01],["kappa","Entanglement κ",0,6,0.05],["speed","Time ×",0.1,4,0.05]],
   law:[["J01","J  0–1",0,8,0.05],["J12","J  1–2",0,8,0.05],["J23","J  2–3",0,8,0.05],["h0","field h0",-6,6,0.05],["h1","field h1",-6,6,0.05],["h2","field h2",-6,6,0.05],["h3","field h3",-6,6,0.05]],
   sound:[["f0","f₀ Hz",55,220,1],["drone","Drone",0,1,0.01],["pluck","Plucks",0,1,0.01],["vol","Volume",0,1,0.01]],
-  send:[["drone","Drone level",0,1,0.01],["dRev","Drone → reverb",0,1,0.01],["dFuzz","Drone → fuzz",0,1,0.01],["dRing","Drone → ring",0,1,0.01],
-        ["dClouds","Drone → clouds",0,1,0.01],
-        ["pluck","Pluck level",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],
-        ["field","Field level",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fRing","Field → ring",0,1,0.01],["fClouds","Field → clouds",0,1,0.01]],
-  ret:[["revRet","Reverb return",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01]],
-  rev:[["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
-  fuzz:[["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
-  ring:[["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
-  cloud:[["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
+  send:[["drone","Drone level",0,1,0.01],["dDry","Drone dry",0,1,0.01],["pluck","Pluck level",0,1,0.01],["pDry","Plucks dry",0,1,0.01],["field","Field level",0,1,0.01],["fDry","Field dry",0,1,0.01]],
+  rev:[["dRev","Drone → reverb",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["revRet","Reverb return",0,1,0.01],["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
+  fuzz:[["dFuzz","Drone → fuzz",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
+  ring:[["dRing","Drone → ring",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["fRing","Field → ring",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
+  cloud:[["dClouds","Drone → clouds",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],["fClouds","Field → clouds",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01],["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
          ["cTex","Texture (σ)",0,1,0.01],["cJit","Regularity → Poisson",0,1,0.01],["cSpread","Spread",0,1,0.01],["cFb","Feedback",0,0.9,0.01],["cDrive","Quantum drive",0,1,0.01]],
   field:[["fBw","Band Q",2,60,0.5],["fVac","Vacuum floor",0,1,0.01],["fRot","Rotate Hz",0,0.5,0.005]]};
 try{Object.assign(P,JSON.parse(localStorage.getItem("cflow")||"{}"))}catch(e){}
@@ -207,7 +206,7 @@ function voices(o){ // -> {f[16], amp[16], n}
 // ---------- audio
 let ctx=null,master,droneBus,pluckBus,osc=[],gains=[],pans=[],playing=false;
 let S={},A={},convs=[],xf=[],activeConv=0,shaper,toneF,carrier,lastV=null,irTimer=null,fileIR=null;
-let field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
+let METERS={},field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
 const CLOUD_SRC=`class GaborClouds extends AudioWorkletProcessor{
  static get parameterDescriptors(){return[{name:"pos",defaultValue:.3},{name:"size",defaultValue:.15},{name:"rate",defaultValue:1},{name:"dens",defaultValue:12},
   {name:"tex",defaultValue:.5},{name:"jit",defaultValue:1},{name:"spread",defaultValue:.7},{name:"fb",defaultValue:.2},{name:"freeze",defaultValue:0}]}
@@ -270,8 +269,9 @@ function ringNote(){const el=document.getElementById("ringNote");if(!el)return;c
 const panOf=k=>{if(!k)return 0;let s=0,c=0;for(let i=0;i<N;i++)if(bit(k,i)){s+=i;c++}return (s/c)/1.5-1};
 function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();
   const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=P.vol;master.connect(comp).connect(ctx.destination);
-  droneBus=ctx.createGain();droneBus.gain.value=P.drone*0.25;droneBus.connect(master);
-  pluckBus=ctx.createGain();pluckBus.gain.value=P.pluck*0.6;pluckBus.connect(master);
+  droneBus=ctx.createGain();droneBus.gain.value=P.drone*0.25;
+  pluckBus=ctx.createGain();pluckBus.gain.value=P.pluck*0.6;
+  A.dDry=G(P.dDry);droneBus.connect(A.dDry).connect(master);A.pDry=G(P.pDry);pluckBus.connect(A.pDry).connect(master);
   // aux buses
   A.revIn=G(1);A.revRet=G(P.revRet);A.revRet.connect(master);
   for(let i=0;i<2;i++){const c=ctx.createConvolver();const x=G(i?0:1);A.revIn.connect(c).connect(x).connect(A.revRet);convs.push(c);xf.push(x)}
@@ -289,7 +289,7 @@ function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)()
   // Gaussian field: 16 band-passed Gaussian noises weighted by real SH at two virtual mics
   const nb=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),nd=nb.getChannelData(0);
   for(let i=0;i<nd.length;i+=2){const u=Math.random()||1e-9,v=Math.random(),m=Math.sqrt(-2*Math.log(u));nd[i]=m*Math.cos(6.2832*v)*.25;if(i+1<nd.length)nd[i+1]=m*Math.sin(6.2832*v)*.25}
-  A.fieldBus=G(P.field);const mrg=ctx.createChannelMerger(2);mrg.connect(A.fieldBus);A.fieldBus.connect(master);
+  A.fieldBus=G(P.field);const mrg=ctx.createChannelMerger(2);mrg.connect(A.fieldBus);A.fDry=G(P.fDry);A.fieldBus.connect(A.fDry).connect(master);
   for(let n=0;n<16;n++){const src=ctx.createBufferSource();src.buffer=nb;src.loop=true;const b1=ctx.createBiquadFilter(),b2=ctx.createBiquadFilter();
     [b1,b2].forEach(b=>{b.type="bandpass";b.Q.value=P.fBw;b.frequency.value=220});const g=G(0),gl=G(0),gr=G(0);
     src.connect(b1).connect(b2).connect(g);g.connect(gl).connect(mrg,0,0);g.connect(gr).connect(mrg,0,1);src.start(0,Math.random()*3.9);field.push({b1,b2,g,gl,gr})}
@@ -306,6 +306,7 @@ function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)()
       cloudNode={parameters:params,node:sp};A.cloudsIn.connect(sp).connect(A.cloudsRet)}})();
   [["dClouds",droneBus,"cloudsIn"],["pClouds",pluckBus,"cloudsIn"],["fRev",A.fieldBus,"revIn"],["fFuzz",A.fieldBus,"fuzzIn"],["fRing",A.fieldBus,"ringIn"],["fClouds",A.fieldBus,"cloudsIn"]]
     .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
+  METERS={};[["rev","revRet"],["fuzz","fuzzRet"],["ring","ringRet"],["cloud","cloudsRet"]].forEach(([k,n])=>{const an=ctx.createAnalyser();an.fftSize=1024;A[n].connect(an);METERS[k]={an,buf:new Float32Array(1024)}});
   convs[0].buffer=buildIR(irType==="file"?"hall":irType,lastV);scheduleIR();
   const wave=ctx.createPeriodicWave(new Float32Array([0,0,0,0]),new Float32Array([0,1,0.18,0.08]));
   for(let k=0;k<D;k++){const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner();o.setPeriodicWave(wave);
@@ -348,6 +349,7 @@ function drawVoices(v,o){const gold=css("--gold");
   document.getElementById("voiceTitle").textContent=tuning==="laplace"?"Four modes of the entanglement body":"Sixteen voices"}
 
 // ---------- controls
+const ROWS={};
 function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale==="log";
   const toPos=v=>isLog?(v<=0?0:Math.log10(v/0.01)/Math.log10(max/0.01)*1000):v,fromPos=p=>isLog?(p<=0?0:0.01*Math.pow(max/0.01,p/1000)):p;
   const d=document.createElement("div");d.className="ctl";
@@ -355,16 +357,17 @@ function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale
   host.appendChild(d);const inp=d.querySelector("input"),out=d.querySelector("output");
   const show=()=>{out.textContent=key==="ringN"?"× "+P[key]:key==="ringFine"?P[key].toFixed(1)+"¢":P[key].toFixed(P[key]>=10||key==="f0"?0:2)};
   inp.value=toPos(P[key]);show();inp.addEventListener("input",()=>{P[key]=+(+fromPos(+inp.value)).toFixed(4);show();onParam(key)});
-  return {sync:()=>{inp.value=toPos(P[key]);show()}}}
+  ROWS[key]=d;return {sync:()=>{inp.value=toPos(P[key]);show()}}}
 const ctls=[];SPEC.main.forEach(s=>ctls.push(slider(document.getElementById("mainCtl"),s)));
 SPEC.law.forEach(s=>ctls.push(slider(document.getElementById("lawCtl"),s)));
 SPEC.sound.forEach(s=>ctls.push(slider(document.getElementById("soundCtl"),s)));
-[["send","sendCtl"],["ret","retCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
+[["send","sendCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
 function onParam(k){if(/^J|^h/.test(k))buildH();
   if(ctx){const t=ctx.currentTime,set=(prm,v)=>prm.setTargetAtTime(v,t,0.05);
     set(droneBus.gain,P.drone*0.25);set(pluckBus.gain,P.pluck*0.6);set(master.gain,P.vol);
     for(const key in S)set(S[key].gain,P[key]);["revRet","fuzzRet","fuzzToRev","ringRet","ringToRev"].forEach(key=>set(A[key].gain,P[key]));
     set(toneF.frequency,P.tone);set(carrier.frequency,P.ringN*P.f0);set(carrier.detune,P.ringFine);
+    set(A.dDry.gain,P.dDry);set(A.pDry.gain,P.pDry);set(A.fDry.gain,P.fDry);
     set(A.vca.gain,1-P.ringAmt);set(A.carAmt.gain,P.ringAmt);set(A.fieldBus.gain,P.field);set(A.cloudsRet.gain,P.cloudsRet);set(A.cloudsToRev.gain,P.cloudsToRev);
     field.forEach(f=>{set(f.b1.Q,P.fBw);set(f.b2.Q,P.fBw)});
     if(k==="drive")shaper.curve=fuzzCurve(P.drive);if(k==="irRefresh")scheduleIR();
@@ -388,6 +391,17 @@ document.getElementById("cabFile").addEventListener("change",async e=>{const f=e
 document.getElementById("cabClear").addEventListener("click",()=>{if(ctx)setCab(null);document.getElementById("cabFile").value=""});
 document.getElementById("freeze").addEventListener("click",e=>{cloudFrozen=!cloudFrozen;e.target.textContent=cloudFrozen?"Unfreeze":"Freeze";
   if(cloudNode)cloudNode.parameters.get("freeze").setValueAtTime(cloudFrozen?1:0,ctx.currentTime)});
+const FEEDS={rev:["dRev","pRev","fRev"],fuzz:["dFuzz","pFuzz","fFuzz"],ring:["dRing","pRing","fRing"],cloud:["dClouds","pClouds","fClouds"]};
+const CH={d:"drone",p:"pluck",f:"field"};
+function uiState(){
+  for(const fx in FEEDS){const live=FEEDS[fx].some(k=>P[k]>0&&P[CH[k[0]]]>0),h=document.getElementById("h_"+fx);
+    const txt=live?"":"Nothing is sent here yet: raise a Drone, Plucks or Field send in this panel"+(FEEDS[fx].some(k=>P[k]>0)?" (and check that channel’s level).":".");
+    if(h.textContent!==txt)h.textContent=txt}
+  const dim=(k,on)=>ROWS[k]&&ROWS[k].classList.toggle("dim",on);
+  ["chSize","chAbs","chListen"].forEach(k=>dim(k,irType!=="chamber"));dim("t60",irType==="chamber"||irType==="file");dim("irRefresh",irType!=="living");
+  ["fBw","fVac","fRot","fRev","fFuzz","fRing","fClouds","fDry"].forEach(k=>dim(k,P.field===0));
+  if(ctx)for(const fx in METERS){const m=METERS[fx];m.an.getFloatTimeDomainData(m.buf);let e=0;for(const x of m.buf)e+=x*x;
+    const db=10*Math.log10(e/m.buf.length+1e-12),w=Math.max(0,Math.min(100,(db+60)/60*100));document.getElementById("m_"+fx).style.width=w.toFixed(0)+"%"}}
 function updateFieldAndClouds(o,v,now){if(!ctx||!playing)return;const t=ctx.currentTime,set=(prm,x)=>prm.setTargetAtTime(x,t,0.04);
   const rot=2*Math.PI*P.fRot*now/1000,el=0.26,yl=sh16(rot+Math.PI/4,el),yr=sh16(rot-Math.PI/4,el);
   const fs=v.f.filter(x=>x>0),fmin=fs.length?Math.min(...fs):P.f0;
@@ -418,7 +432,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
       pluck(f,Math.min(1,Math.abs(I)/Math.max(P.J01,P.J12,P.J23,0.1)),Math.sign(I))}
     else if(!armed[n]&&Math.abs(I)<P.theta/2)armed[n]=true});
   if(ctx&&playing){const t=ctx.currentTime;for(let k=0;k<D;k++){const f=v.f[k]||P.f0;osc[k].frequency.setTargetAtTime(f,t,0.03);gains[k].gain.setTargetAtTime(v.amp[k]*0.5,t,0.03)}}
-  updateFieldAndClouds(o,v,now);
+  updateFieldAndClouds(o,v,now);uiState();
   hist.push(o.cur.slice());if(hist.length>600)hist.shift();
   drawChain(o);drawTrace();drawVoices(v,o);
   document.getElementById("sPur").textContent=o.pur.toFixed(2);document.getElementById("sPl").textContent=plucks;document.getElementById("sMeas").textContent=lastMeas;
