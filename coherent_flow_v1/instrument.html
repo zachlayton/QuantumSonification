@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coherent Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working instrument, calm and exact, night-lit like the lecture.
+   IDEA: an instrument panel: the chain is the string, the Pascal diamond the voice board.
+   PICTURE: four-site chain with live flow arrows and entanglement arcs; sixteen ket cells in shells.
+   COLOUR and TYPE: deep indigo ground, parchment ink, gold for flow, periwinkle for entanglement; Cormorant + Plex Sans.
+   LAYOUT: instrument first (chain, trace, voices), controls in one column below; side by side above 900px. */
+:root{color-scheme:dark;--bg:#0b0e1a;--panel:#131829;--line:#2a3150;--ink:#ede6d6;--mute:#b9b3a6;--gold:#c9a44c;--peri:#8e9bd6;--warn:#d9776b}
+:root[data-theme=light]{color-scheme:light;--bg:#f3eee3;--panel:#e7e0d0;--line:#cfc6b2;--ink:#151a2c;--mute:#4d4a44;--gold:#9a7520;--peri:#4a5aa8;--warn:#a8402f}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,5vw,46px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 16px;max-width:68ch}
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.card{background:var(--panel);border-radius:14px;padding:14px}
+.fig{position:relative}
+#chain{width:100%;height:auto;display:block}
+#trace{width:100%;height:110px;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:500 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.primary{background:var(--gold);color:#0b0e1a;border-color:var(--gold);min-width:96px}
+button.lamp{border-color:var(--warn);color:var(--warn)}
+.presets button{min-height:38px;font-size:14px}
+.diamond{display:grid;gap:6px;margin-top:6px}
+.shell{display:flex;justify-content:center;gap:6px}
+.ket{flex:0 1 74px;min-height:52px;border-radius:9px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.2;cursor:pointer;background:var(--bg);transition:box-shadow .08s}
+.ket b{font:600 15px "IBM Plex Sans",monospace;letter-spacing:.5px}
+.ket span{color:var(--mute);font-size:12px}
+.ctl{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.2em;gap:6px 10px;align-items:center;margin:4px 0}
+.ctl label{font-size:14px;color:var(--mute)}
+.ctl output{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+details{margin-top:8px}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 2px}.meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .1s}
+.hint{font-size:13px;color:var(--warn);margin:4px 0;min-height:0}.hint:empty{display:none}
+.ctl.dim{opacity:.4}
+.lines{display:grid;gap:3px;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}.lines div{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;align-items:center}
+.lines i{display:block;height:8px;border-radius:4px;background:var(--peri)}.lines .empty{color:var(--mute);display:block}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
+@media(prefers-reduced-motion:reduce){.ket{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Coherent Flow</h1>
+  <p class="sub">Four sites, one law, a 16×16 density matrix evolving live. The diagonal sounds as sixteen voices, the flow across each link as plucks. Dephase it and the rhythm thins; watch it and it freezes.</p>
+  <div class="grid">
+    <div>
+      <div class="card fig">
+        <svg id="chain" viewBox="0 0 400 170" role="img" aria-label="Four-site chain with flow and entanglement"></svg>
+        <canvas id="trace" aria-label="Link currents over time"></canvas>
+        <div class="stats"><span>purity <b id="sPur">1.00</b></span><span>plucks <b id="sPl">0</b></span><span>last measured <b id="sMeas">–</b></span><span id="sTun"></span></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2 id="voiceTitle">Sixteen voices</h2>
+        <div class="diamond" id="diamond"></div>
+        <p class="note">Tap a ket to restart from it. Rows are Wilson's shells: 1·4·6·4·1.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Transition voice (Bohr)</h2>
+        <div class="row"><select id="obsSel" aria-label="Observable">
+          <option value="n0">Occupation of site 0</option><option value="n3">Occupation of site 3</option>
+          <option value="flow12">Flow across the middle link</option><option value="exchange12">Exchange on the middle link</option>
+          <option value="z0z3">Z₀Z₃ correlation</option><option value="x0">X on site 0 (forbidden here)</option></select></div>
+        <div id="transCtl"></div>
+        <div id="lines" class="lines"></div>
+        <p class="note">Only differences sound. Every pair of energy states gives one line at its gap (scaled to Hz per unit of J); pairs with the same gap add, and can cancel. The observable is the filter: its matrix elements, times the state's coherences, decide which lines sound. Dephasing fades them.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" id="play">Play</button>
+        <select id="tuning" aria-label="Tuning">
+          <option value="cube">Cube Laplacian · 16 voices</option>
+          <option value="laplace">Site Laplacian · 4 modes</option>
+          <option value="wilson">Wilson CPS 1·3·5·7</option>
+          <option value="overtone">Overtones (QMW index+1)·f₀</option>
+        </select>
+        <button class="lamp" id="measure">Psyche’s lamp</button>
+      </div>
+      <div class="row presets" style="margin-top:10px" id="presets"></div>
+      <div style="margin-top:10px" id="mainCtl"></div>
+      <details><summary>The law: couplings and site fields</summary><div id="lawCtl"></div></details>
+      <details><summary>Sound</summary><div id="soundCtl"></div></details>
+      <h2 style="margin-top:16px">Mixer and aux</h2>
+      <details open><summary>Channels</summary><div id="sendCtl"></div>
+        <p class="note">Level feeds both the dry path and every send; Dry sets only what goes straight out. Pull Dry down to hear an effect on its own.</p></details>
+      <details><summary>Convolution reverb</summary><div class="meter" aria-hidden="true"><i id="m_rev"></i></div><p class="hint" id="h_rev"></p>
+        <div class="row" style="margin:6px 0">
+          <select id="irType" aria-label="Impulse response">
+            <option value="living">Living body (state rebuilds the IR)</option>
+            <option value="body">Modal body (snapshot)</option>
+            <option value="chamber">Chamber (inhabited interior)</option>
+            <option value="hall">Hall (diffuse tail)</option>
+            <option value="file">Loaded file</option>
+          </select>
+          <button id="strike">Strike body now</button>
+          <label class="row" style="gap:6px;font-size:14px;color:var(--mute)">IR file <input type="file" id="irFile" accept="audio/*" style="max-width:190px;font-size:13px"></label>
+        </div>
+        <div id="revCtl"></div>
+        <p class="note" id="chamberNote">Body: how a modelled form rings between a point of excitation and a point of listening. Chamber: what reaches your ears inside an enclosure (air volume, walls and their absorption, where source and listener stand). Image-source early reflections plus a Sabine tail.</p>
+      </details>
+      <details><summary>Fuzz and cab IR</summary><div class="meter" aria-hidden="true"><i id="m_fuzz"></i></div><p class="hint" id="h_fuzz"></p><div id="fuzzCtl"></div>
+        <div class="row" style="margin:6px 0"><label class="row" style="gap:6px;font-size:14px;color:var(--mute)">Cab IR (e.g. a TONE3000 IR .wav) <input type="file" id="cabFile" accept="audio/*" style="max-width:190px;font-size:13px"></label>
+        <button id="cabClear">No cab</button></div><p class="note" id="cabNote">No cab loaded: fuzz runs straight.</p></details>
+      <details><summary>Gabor clouds (granular)</summary><div class="meter" aria-hidden="true"><i id="m_cloud"></i></div><p class="hint" id="h_cloud"></p><div id="cloudCtl"></div>
+        <div class="row" style="margin:6px 0"><button id="freeze">Freeze</button></div>
+        <p class="note">Gaussian-windowed grains: each grain is a Gaussian wave packet, Gabor’s acoustical quantum. Texture sets the Gaussian width; Regularity runs from a periodic grain train (antibunched) to Poisson onsets (coherent-state statistics). Quantum drive lets the state steer position, density and rate.</p></details>
+      <details><summary>Gaussian field</summary><div id="fieldCtl"></div>
+        <p class="note">Sixteen bands of Gaussian noise, one per spherical-harmonic mode up to third order (ACN 0–15 ↔ QMW ket index 0–15). Each mode’s variance is its ket’s probability plus a vacuum floor ∝ 1/ω, like the ground state of a free field. Two virtual microphones on the sphere decode it to stereo; Rotate turns them.</p></details>
+      <details><summary>Ring modulator</summary><div class="meter" aria-hidden="true"><i id="m_ring"></i></div><p class="hint" id="h_ring"></p><div id="ringCtl"></div>
+        <p class="note" id="ringNote"></p></details>
+      <p class="note">Rhythm = crossings of ±θ by the link currents 2J·Im Tr(ρσ⁺σ⁻). Cube tuning: kets on a 4-cube, edges along qubit i weighted 1+κ·Eᵢ, Eᵢ its summed concurrence; ket k sounds at 2f₀√(1+λₖ). On iPhone, turn off silent mode to hear it.</p>
+      <p class="note">Living body: every few seconds the current voices (frequency × probability) are struck as damped modes to make a new impulse response, crossfaded in; Hades’ tail follows the state.</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const N=4, D=16, LINKS=[[0,1],[1,2],[2,3]], PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+const bit=(k,i)=>(k>>i)&1, label=k=>[0,1,2,3].map(i=>bit(k,i)).join(''), weight=k=>bit(k,0)+bit(k,1)+bit(k,2)+bit(k,3);
+const WILSON=[1,2,3,4,2.5,6.666667,5,8,3.5,4.666667,7,11.2,5.833333,9.333333,14,16];
+const P={J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,f0:110,speed:1,drone:0.5,pluck:0.7,vol:0.8,
+  dRev:0.3,dFuzz:0,dRing:0,pRev:0.4,pFuzz:0,pRing:0,revRet:0.7,fuzzRet:0.6,ringRet:0.6,fuzzToRev:0.25,ringToRev:0.3,
+  dDry:1,pDry:1,fDry:1,trans:0.6,tDry:1,tRev:0.3,tFuzz:0,tRing:0,tClouds:0,gapScale:110,t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
+  dClouds:0,pClouds:0.3,field:0,fRev:0.3,fFuzz:0,fRing:0,fClouds:0,cloudsRet:0.7,cloudsToRev:0.3,
+  cPos:0.3,cSize:0.15,cPitch:0,cDens:12,cTex:0.5,cJit:1,cSpread:0.7,cFb:0.2,cDrive:0.5,
+  fBw:12,fVac:0.3,fRot:0.03};
+const SPEC={
+  main:[["gamma","Dephasing γ",0,60,0.01,"log"],["theta","Threshold θ",0.05,3,0.01],["kappa","Entanglement κ",0,6,0.05],["speed","Time ×",0.1,4,0.05]],
+  law:[["J01","J  0–1",0,8,0.05],["J12","J  1–2",0,8,0.05],["J23","J  2–3",0,8,0.05],["h0","field h0",-6,6,0.05],["h1","field h1",-6,6,0.05],["h2","field h2",-6,6,0.05],["h3","field h3",-6,6,0.05]],
+  sound:[["f0","f₀ Hz",55,220,1],["drone","Drone",0,1,0.01],["pluck","Plucks",0,1,0.01],["vol","Volume",0,1,0.01]],
+  send:[["drone","Drone level",0,1,0.01],["dDry","Drone dry",0,1,0.01],["pluck","Pluck level",0,1,0.01],["pDry","Plucks dry",0,1,0.01],["field","Field level",0,1,0.01],["fDry","Field dry",0,1,0.01],["trans","Transitions level",0,1,0.01],["tDry","Transitions dry",0,1,0.01]],
+  rev:[["dRev","Drone → reverb",0,1,0.01],["tRev","Transitions → reverb",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["revRet","Reverb return",0,1,0.01],["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
+  fuzz:[["dFuzz","Drone → fuzz",0,1,0.01],["tFuzz","Transitions → fuzz",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
+  ring:[["dRing","Drone → ring",0,1,0.01],["tRing","Transitions → ring",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["fRing","Field → ring",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
+  cloud:[["dClouds","Drone → clouds",0,1,0.01],["tClouds","Transitions → clouds",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],["fClouds","Field → clouds",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01],["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
+         ["cTex","Texture (σ)",0,1,0.01],["cJit","Regularity → Poisson",0,1,0.01],["cSpread","Spread",0,1,0.01],["cFb","Feedback",0,0.9,0.01],["cDrive","Quantum drive",0,1,0.01]],
+  trans:[["gapScale","Hz per unit of J",20,440,1]],
+  field:[["fBw","Band Q",2,60,0.5],["fVac","Vacuum floor",0,1,0.01],["fRot","Rotate Hz",0,0.5,0.005]]};
+try{Object.assign(P,JSON.parse(localStorage.getItem("cflow")||"{}"))}catch(e){}
+let tuning="cube"; try{tuning=localStorage.getItem("cflowT")||"cube"}catch(e){}
+const save=()=>{try{localStorage.setItem("cflow",JSON.stringify(P));localStorage.setItem("cflowT",tuning)}catch(e){}};
+
+// ---------- physics: rho as re/im 16x16
+let re=new Float64Array(D*D), im=new Float64Array(D*D), H=new Float64Array(D*D);
+const HD=new Float64Array(D*D); for(let k=0;k<D;k++)for(let l=0;l<D;l++)HD[k*D+l]=weight(k^l);
+// ---------- Bohr transition voice
+let EV=null,GAPS=[],PAIRS2=[],OBS="n0";const OR=new Float64Array(D*D),OI=new Float64Array(D*D),OtR=new Float64Array(D*D),OtI=new Float64Array(D*D);
+try{OBS=localStorage.getItem("cflowObs")||"n0"}catch(e){}
+function jacobiN(Ain,n){const a=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>Ain[i*n+j])),V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sw=0;sw<60;sw++){let off=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=a[p][q]*a[p][q];if(off<1e-22)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(a[p][q])<1e-14)continue;const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),sn=t*c;
+      for(let k=0;k<n;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-sn*y;a[k][q]=sn*x+c*y}
+      for(let k=0;k<n;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-sn*y;a[q][k]=sn*x+c*y}
+      for(let k=0;k<n;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-sn*y;V[k][q]=sn*x+c*y}}}
+  return {E:a.map((r,i)=>r[i]),V}}
+function buildObs(){OR.fill(0);OI.fill(0);const put=(r,c,x,y)=>{OR[r*D+c]+=x;OI[r*D+c]+=y};
+  const hopM=(i,j,x,y)=>{for(let k=0;k<D;k++)if(bit(k,j)&&!bit(k,i))put(k^(1<<j)^(1<<i),k,x,y)};
+  if(OBS==="n0"||OBS==="n3"){const q=OBS==="n0"?0:3;for(let k=0;k<D;k++)put(k,k,bit(k,q),0)}
+  else if(OBS==="flow12"){hopM(2,1,0,1);hopM(1,2,0,-1)}
+  else if(OBS==="exchange12"){hopM(2,1,1,0);hopM(1,2,1,0)}
+  else if(OBS==="z0z3"){for(let k=0;k<D;k++)put(k,k,(1-2*bit(k,0))*(1-2*bit(k,3)),0)}
+  else if(OBS==="x0"){for(let k=0;k<D;k++)put(k^1,k,1,0)}
+  if(!EV)return;const V=EV.V;
+  for(let m=0;m<D;m++)for(let n=0;n<D;n++){let xr=0,xi=0;for(let a=0;a<D;a++){const va=V[a][m];if(!va)continue;for(let b=0;b<D;b++){const vb=V[b][n];if(!vb)continue;xr+=va*OR[a*D+b]*vb;xi+=va*OI[a*D+b]*vb}}OtR[m*D+n]=xr;OtI[m*D+n]=xi}}
+function buildGaps(){EV=jacobiN(H,D);const E=EV.E,keys=[];PAIRS2=[];
+  for(let m=0;m<D;m++)for(let n=m+1;n<D;n++){const w=E[m]-E[n];if(Math.abs(w)<1e-7)continue;let g=keys.findIndex(k=>Math.abs(k-Math.abs(w))<1e-6);if(g<0){keys.push(Math.abs(w));g=keys.length-1}PAIRS2.push([m,n,w>0?1:-1,g])}
+  const order=keys.map((k,i)=>i).sort((a,b)=>keys[a]-keys[b]),rank=[];order.forEach((g,r)=>rank[g]=r);GAPS=order.map(g=>keys[g]);PAIRS2.forEach(pq=>pq[3]=rank[pq[3]]);buildObs()}
+const TR2=new Float64Array(D*D),TI2=new Float64Array(D*D);
+function transitionLines(){if(!EV)return [];const V=EV.V;
+  for(let m=0;m<D;m++)for(let b=0;b<D;b++){let xr=0,xi=0;for(let a=0;a<D;a++){const va=V[a][m];if(!va)continue;xr+=va*re[a*D+b];xi+=va*im[a*D+b]}TR2[m*D+b]=xr;TI2[m*D+b]=xi}
+  const Z=GAPS.map(()=>[0,0]);
+  for(const [m,n,sg,g] of PAIRS2){let xr=0,xi=0;for(let b=0;b<D;b++){const vb=V[b][n];if(!vb)continue;xr+=TR2[m*D+b]*vb;xi+=TI2[m*D+b]*vb}
+    const zr=2*(xr*OtR[n*D+m]-xi*OtI[n*D+m]),zi=2*(xr*OtI[n*D+m]+xi*OtR[n*D+m]);Z[g][0]+=zr;Z[g][1]+=sg>0?zi:-zi}
+  const Jref=Math.max(1e-6,(P.J01+P.J12+P.J23)/3);
+  return GAPS.map((gp,g)=>({f:gp/Jref*P.gapScale,a:Math.hypot(Z[g][0],Z[g][1])}))}
+function buildH(){H.fill(0);const J=[P.J01,P.J12,P.J23];
+  LINKS.forEach(([a,b],n)=>{for(let k=0;k<D;k++)if(bit(k,a)!==bit(k,b)){const k2=k^(1<<a)^(1<<b);H[k2*D+k]=J[n]}});
+  for(let k=0;k<D;k++)for(let i=0;i<N;i++)if(bit(k,i))H[k*D+k]+=P["h"+i];buildGaps()}
+function reset(k){re.fill(0);im.fill(0);re[k*D+k]=1;resetTrace()}
+function deriv(r,m,dr,dm){ // d rho = -i[H,rho] - gamma*hd*rho
+  for(let k=0;k<D;k++)for(let l=0;l<D;l++){let cr=0,ci=0;
+    for(let j=0;j<D;j++){const hkj=H[k*D+j],hjl=H[j*D+l];
+      if(hkj){cr+=hkj*r[j*D+l];ci+=hkj*m[j*D+l]}
+      if(hjl){cr-=r[k*D+j]*hjl;ci-=m[k*D+j]*hjl}}
+    const g=P.gamma*HD[k*D+l],x=k*D+l; dr[x]=ci-g*r[x]; dm[x]=-cr-g*m[x];}}
+const k1r=new Float64Array(D*D),k1i=new Float64Array(D*D),k2r=new Float64Array(D*D),k2i=new Float64Array(D*D),k3r=new Float64Array(D*D),k3i=new Float64Array(D*D),k4r=new Float64Array(D*D),k4i=new Float64Array(D*D),tr=new Float64Array(D*D),ti=new Float64Array(D*D);
+function rk4(h){deriv(re,im,k1r,k1i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h/2*k1r[x];ti[x]=im[x]+h/2*k1i[x]} deriv(tr,ti,k2r,k2i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h/2*k2r[x];ti[x]=im[x]+h/2*k2i[x]} deriv(tr,ti,k3r,k3i);
+  for(let x=0;x<D*D;x++){tr[x]=re[x]+h*k3r[x];ti[x]=im[x]+h*k3i[x]} deriv(tr,ti,k4r,k4i);
+  for(let x=0;x<D*D;x++){re[x]+=h/6*(k1r[x]+2*k2r[x]+2*k3r[x]+k4r[x]);im[x]+=h/6*(k1i[x]+2*k2i[x]+2*k3i[x]+k4i[x])}}
+function advance(T){const g=P.gamma,jmax=Math.max(P.J01,P.J12,P.J23,Math.abs(P.h0),Math.abs(P.h1),Math.abs(P.h2),Math.abs(P.h3),0.1);
+  const hmax=Math.min(0.02,0.25/jmax,g>0?0.6/(4*g):1); const n=Math.max(1,Math.ceil(T/hmax)); for(let s=0;s<n;s++)rk4(T/n);
+  let t=0;for(let k=0;k<D;k++)t+=re[k*D+k]; for(let x=0;x<D*D;x++){re[x]/=t;im[x]/=t}}
+function observe(){const pop=[],occ=[0,0,0,0],J=[P.J01,P.J12,P.J23];
+  for(let k=0;k<D;k++){pop[k]=Math.max(0,re[k*D+k]);for(let i=0;i<N;i++)if(bit(k,i))occ[i]+=pop[k]}
+  const cur=LINKS.map(([a,b],n)=>{let s=0;for(let k=0;k<D;k++)if(bit(k,a)&&!bit(k,b)){const k2=k^(1<<a)^(1<<b);s+=im[k*D+k2]}return 2*J[n]*s});
+  const C=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+  PAIRS.forEach(([a,b])=>{let p00=0,p11=0,zr=0,zi=0;
+    for(let k=0;k<D;k++){const A=bit(k,a),B=bit(k,b);if(!A&&!B)p00+=pop[k];if(A&&B)p11+=pop[k];
+      if(A&&!B){const k2=k^(1<<a)^(1<<b);zr+=re[k*D+k2];zi+=im[k*D+k2]}}
+    C[a][b]=C[b][a]=Math.max(0,2*(Math.hypot(zr,zi)-Math.sqrt(p00*p11)))});
+  let pur=0;for(let x=0;x<D*D;x++)pur+=re[x]*re[x]+im[x]*im[x];
+  return {pop,occ,cur,C,pur}}
+function measure(){let state=0;for(let i=0;i<N;i++){let p1=0;for(let k=0;k<D;k++)if(bit(k,i))p1+=re[k*D+k];
+    const b=Math.random()<p1?1:0;state|=b<<i;
+    for(let k=0;k<D;k++)for(let l=0;l<D;l++)if(bit(k,i)!==b||bit(l,i)!==b){re[k*D+l]=0;im[k*D+l]=0}
+    let t=0;for(let k=0;k<D;k++)t+=re[k*D+k];for(let x=0;x<D*D;x++){re[x]/=t;im[x]/=t}}
+  return state}
+
+// ---------- tunings
+function jacobi4(A){const a=A.map(r=>r.slice()),V=[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]];
+  for(let sweep=0;sweep<30;sweep++){let off=0;for(let p=0;p<4;p++)for(let q=p+1;q<4;q++)off+=a[p][q]**2;if(off<1e-14)break;
+    for(let p=0;p<4;p++)for(let q=p+1;q<4;q++){if(Math.abs(a[p][q])<1e-15)continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<4;k++){const akp=a[k][p],akq=a[k][q];a[k][p]=c*akp-s*akq;a[k][q]=s*akp+c*akq}
+      for(let k=0;k<4;k++){const apk=a[p][k],aqk=a[q][k];a[p][k]=c*apk-s*aqk;a[q][k]=s*apk+c*aqk}
+      for(let k=0;k<4;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}}
+  const idx=[0,1,2,3].sort((i,j)=>a[i][i]-a[j][j]);return {lam:idx.map(i=>Math.max(0,a[i][i])),vec:idx.map(i=>V.map(r=>r[i]))}}
+const BARE=2-Math.SQRT2;
+function voices(o){ // -> {f[16], amp[16], n}
+  const f=new Array(D).fill(0),amp=new Array(D).fill(0);
+  if(tuning==="overtone"){for(let k=0;k<D;k++){const big=bit(k,0)*8+bit(k,1)*4+bit(k,2)*2+bit(k,3);f[k]=(big+1)*P.f0;amp[k]=Math.sqrt(o.pop[k])}}
+  else if(tuning==="wilson"){for(let k=0;k<D;k++){f[k]=WILSON[k]*P.f0;amp[k]=Math.sqrt(o.pop[k])}}
+  else if(tuning==="cube"){const w=[0,1,2,3].map(i=>1+P.kappa*Math.min(1,o.C[i].reduce((s,x)=>s+x,0)));
+    for(let k=0;k<D;k++){let lam=0;for(let i=0;i<N;i++)if(bit(k,i))lam+=2*w[i];f[k]=2*P.f0*Math.sqrt(1+lam);amp[k]=Math.sqrt(o.pop[k])}}
+  else{const L=[0,1,2,3].map(()=>[0,0,0,0]),A=[[0,1,0,0],[1,0,1,0],[0,1,0,1],[0,0,1,0]];
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(i!==j){const w=A[i][j]+P.kappa*o.C[i][j];L[i][j]=-w;L[i][i]+=w}
+    const {lam,vec}=jacobi4(L);for(let n=0;n<4;n++){f[n]=n?2*P.f0*Math.sqrt(lam[n]/BARE):P.f0;
+      const proj=Math.abs(vec[n].reduce((s,v,i)=>s+v*o.occ[i],0));amp[n]=Math.sqrt(proj/2)}}
+  return {f,amp}}
+
+// ---------- audio
+let ctx=null,master,droneBus,pluckBus,osc=[],gains=[],pans=[],playing=false;
+let S={},A={},convs=[],xf=[],activeConv=0,shaper,toneF,carrier,lastV=null,irTimer=null,fileIR=null;
+let TOSC=[],TGAIN=[],LAST_LINES=[],METERS={},field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
+const CLOUD_SRC=`class GaborClouds extends AudioWorkletProcessor{
+ static get parameterDescriptors(){return[{name:"pos",defaultValue:.3},{name:"size",defaultValue:.15},{name:"rate",defaultValue:1},{name:"dens",defaultValue:12},
+  {name:"tex",defaultValue:.5},{name:"jit",defaultValue:1},{name:"spread",defaultValue:.7},{name:"fb",defaultValue:.2},{name:"freeze",defaultValue:0}]}
+ constructor(){super();this.L=Math.floor(sampleRate*4);this.b=[new Float32Array(this.L),new Float32Array(this.L)];this.w=0;this.g=[];this.next=0;this.lo=0;this.ro=0}
+ process(ins,outs,p){const i=ins[0],o=outs[0],n=o[0].length,v=k=>p[k][0];
+  const size=Math.max(.005,v("size")),rate=v("rate"),dens=Math.max(.1,v("dens")),jit=v("jit"),sp=v("spread"),fb=v("fb"),frz=v("freeze")>.5;
+  const sig=.06+.44*v("tex"),len=Math.floor(size*sampleRate);
+  for(let s=0;s<n;s++){
+   if(!frz){const a=(i[0]?i[0][s]:0)+fb*this.lo,b=(i[1]?i[1][s]:(i[0]?i[0][s]:0))+fb*this.ro;this.b[0][this.w]=Math.tanh(a);this.b[1][this.w]=Math.tanh(b);this.w=(this.w+1)%this.L}
+   if(--this.next<=0&&this.g.length<64){const back=v("pos")*(this.L-2*len*Math.max(1,rate))+len*Math.max(1,rate)+16;
+     const pan=.5+(Math.random()-.5)*sp;this.g.push({p:(this.w-back+this.L*4)%this.L,k:0,len,rate,gl:Math.cos(pan*Math.PI/2),gr:Math.sin(pan*Math.PI/2)});
+     const mean=sampleRate/dens;this.next=Math.max(1,Math.round(mean*((1-jit)+jit*(-Math.log(1-Math.random())))))}
+   let l=0,r=0;for(let j=this.g.length-1;j>=0;j--){const G=this.g[j],x=G.k/G.len-.5,w=Math.exp(-.5*(x/sig)*(x/sig))*(1-Math.abs(2*x)**8);
+     const q=G.p%this.L,q0=Math.floor(q),fr=q-q0,q1=(q0+1)%this.L,sl=this.b[0][q0]*(1-fr)+this.b[0][q1]*fr,sr=this.b[1][q0]*(1-fr)+this.b[1][q1]*fr;
+     l+=w*sl*G.gl;r+=w*sr*G.gr;G.p+=G.rate;if(++G.k>=G.len)this.g.splice(j,1)}
+   const norm=1/Math.sqrt(1+dens*size*.5);this.lo=l*norm;this.ro=r*norm;o[0][s]=this.lo;if(o[1])o[1][s]=this.ro}
+  return true}}
+registerProcessor("gabor-clouds",GaborClouds);`;
+// real spherical harmonics, ACN / SN3D, order 3
+function sh16(az,el){const x=Math.cos(el)*Math.cos(az),y=Math.cos(el)*Math.sin(az),z=Math.sin(el),r3=Math.sqrt(3),r15=Math.sqrt(15);
+  return[1,y,z,x,r3*x*y,r3*y*z,.5*(3*z*z-1),r3*x*z,r3/2*(x*x-y*y),Math.sqrt(5/8)*y*(3*x*x-y*y),r15*x*y*z,Math.sqrt(3/8)*y*(5*z*z-1),.5*z*(5*z*z-3),Math.sqrt(3/8)*x*(5*z*z-1),r15/2*z*(x*x-y*y),Math.sqrt(5/8)*x*(x*x-3*y*y)]}
+const QMW_LITTLE=[...Array(16).keys()].map(n=>((n>>3)&1)|(((n>>2)&1)<<1)|(((n>>1)&1)<<2)|((n&1)<<3)); // ACN n -> little ket
+let irType="living"; try{irType=localStorage.getItem("cflowIR")||"living"}catch(e){}
+const G=(v=1)=>{const g=ctx.createGain();g.gain.value=v;return g};
+function fuzzCurve(d){const n=2048,c=new Float32Array(n),k=1+d*60,t=Math.tanh(k);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/t}return c}
+function chamberIR(){const sr=ctx.sampleRate,c=343,Lx=9*P.chSize,Ly=6.5*P.chSize,Lz=4.2*P.chSize,a=P.chAbs,beta=Math.sqrt(1-a);
+  const V=Lx*Ly*Lz,Sa=2*(Lx*Ly+Lx*Lz+Ly*Lz),T60=Math.min(12,0.161*V/(a*Sa)),T=Math.min(T60*1.1,8),n=Math.floor(sr*T),buf=ctx.createBuffer(2,n,sr);
+  const src=[0.22*Lx,0.5*Ly,1.2],lx=(0.1+0.8*P.chListen)*Lx,early=0.12+0.05*P.chSize,K=Math.ceil(c*early/Math.min(Lx,Ly,Lz))+1;
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch),L=[lx,0.5*Ly+(ch?0.09:-0.09),1.6];
+    for(let i=-K;i<=K;i++)for(let j=-K;j<=K;j++)for(let k=-K;k<=K;k++)for(let q=0;q<8;q++){
+      const sx=(q&1?-1:1),sy=(q&2?-1:1),sz=(q&4?-1:1);const X=2*i*Lx+sx*src[0],Y=2*j*Ly+sy*src[1],Z=2*k*Lz+sz*src[2];
+      const r=Math.hypot(X-L[0],Y-L[1],Z-L[2]),t=r/c;if(t>early)continue;
+      const order=Math.abs(2*i-(sx<0?1:0))+Math.abs(2*j-(sy<0?1:0))+Math.abs(2*k-(sz<0?1:0)),idx=Math.floor(t*sr);
+      if(idx<n)d[idx]+=Math.pow(beta,order)/Math.max(r,0.3)}
+    // diffuse tail: Sabine decay, darkening with time (air and wall absorption)
+    const dec=6.9/(sr*T60),i0=Math.floor(early*0.6*sr);let lp=0;const tailAmp=0.25*Math.pow(beta,3)/Math.sqrt(V/100);
+    for(let i=i0;i<n;i++){const tt=(i-i0)/sr,coef=Math.min(0.97,0.15+0.8*tt/T60);lp=coef*lp+(1-coef)*(Math.random()*2-1);
+      d[i]+=lp*tailAmp*Math.exp(-dec*(i-i0))*Math.min(1,(i-i0)/(0.03*sr))}}
+  const el=document.getElementById("chamberNote");if(el)el.textContent=`Chamber ${Lx.toFixed(1)}×${Ly.toFixed(1)}×${Lz.toFixed(1)} m, Sabine T60 ≈ ${T60.toFixed(1)} s. Body: how a modelled form rings between excitation and listening points. Chamber: what reaches your ears inside an enclosure: air volume, walls and their absorption, where source and listener stand.`;
+  return buf}
+function buildIR(kind,v){if(kind==="chamber")return chamberIR();const sr=ctx.sampleRate,T=Math.min(P.t60*1.1,8),n=Math.max(256,Math.floor(sr*T)),buf=ctx.createBuffer(2,n,sr);
+  const noiseAmp=kind==="hall"?1:0.12,dec=6.9/(sr*P.t60);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*noiseAmp*Math.exp(-dec*i);
+    if(kind!=="hall"&&v){for(let k=0;k<v.f.length;k++){const f0=v.f[k];if(!f0)continue;const wgt=0.15+v.amp[k];
+      for(const m of [1,2]){const f=f0*m;if(f>sr/2.3)continue;const w=2*Math.PI*f/sr,r=Math.exp(-dec*Math.pow(220/f,-0.25)*m),ph=Math.random()*6.283;
+        let y2=wgt/m*Math.sin(ph-w)/r,y1=wgt/m*Math.sin(ph);const c=2*r*Math.cos(w),r2=r*r;d[0]+=y1;
+        for(let i=1;i<n;i++){const y=c*y1-r2*y2;d[i]+=y;y2=y1;y1=y}}}}
+    for(let i=0;i<Math.min(n,96);i++)d[i]*=i/96}
+  return buf}
+function setIR(buf){if(!ctx)return;const next=1-activeConv,t=ctx.currentTime;convs[next].buffer=buf;
+  xf[next].gain.cancelScheduledValues(t);xf[activeConv].gain.cancelScheduledValues(t);
+  xf[next].gain.setValueAtTime(xf[next].gain.value,t);xf[next].gain.linearRampToValueAtTime(1,t+1.2);
+  xf[activeConv].gain.setValueAtTime(xf[activeConv].gain.value,t);xf[activeConv].gain.linearRampToValueAtTime(0,t+1.2);activeConv=next}
+function refreshIR(){if(!ctx)return;if(irType==="file"){if(fileIR)setIR(fileIR);return}setIR(buildIR(irType,lastV))}
+function scheduleIR(){clearInterval(irTimer);if(irType==="living")irTimer=setInterval(()=>{if(playing)refreshIR()},P.irRefresh*1000)}
+function ringNote(){const el=document.getElementById("ringNote");if(!el)return;const c=P.ringN*P.f0*Math.pow(2,P.ringFine/1200);
+  el.textContent=`Carrier ${c.toFixed(1)} Hz = ${P.ringN}·f₀${P.ringFine?` ${P.ringFine>0?"+":""}${P.ringFine.toFixed(1)}¢ (sidebands now beat against the harmonics)`:""}. Amount 0 passes the input, ½ is amplitude modulation, 1 is pure ring.`;return;
+  el.textContent=`Carrier ${c.toFixed(1)} Hz = ${P.ringN}·f₀. A voice at m·f₀ splits into (m±${P.ringN})·f₀, so with Overtone tuning every sideband is a harmonic of f₀. Wilson, Cube and Laplace voices give non-integer sidebands, a useful contrast.`}
+const panOf=k=>{if(!k)return 0;let s=0,c=0;for(let i=0;i<N;i++)if(bit(k,i)){s+=i;c++}return (s/c)/1.5-1};
+function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=P.vol;master.connect(comp).connect(ctx.destination);
+  droneBus=ctx.createGain();droneBus.gain.value=P.drone*0.25;
+  pluckBus=ctx.createGain();pluckBus.gain.value=P.pluck*0.6;
+  A.transBus=G(P.trans*0.35);A.tDry=G(P.tDry);A.transBus.connect(A.tDry).connect(master);
+  const tw=ctx.createPeriodicWave(new Float32Array([0,0,0]),new Float32Array([0,1,0.12]));
+  for(let g=0;g<32;g++){const o=ctx.createOscillator(),gg=G(0);o.setPeriodicWave(tw);o.frequency.value=110;o.connect(gg).connect(A.transBus);o.start();TOSC.push(o);TGAIN.push(gg)}
+  A.dDry=G(P.dDry);droneBus.connect(A.dDry).connect(master);A.pDry=G(P.pDry);pluckBus.connect(A.pDry).connect(master);
+  // aux buses
+  A.revIn=G(1);A.revRet=G(P.revRet);A.revRet.connect(master);
+  for(let i=0;i<2;i++){const c=ctx.createConvolver();const x=G(i?0:1);A.revIn.connect(c).connect(x).connect(A.revRet);convs.push(c);xf.push(x)}
+  A.fuzzIn=G(1);shaper=ctx.createWaveShaper();shaper.curve=fuzzCurve(P.drive);shaper.oversample="4x";
+  toneF=ctx.createBiquadFilter();toneF.type="lowpass";toneF.frequency.value=P.tone;A.fuzzRet=G(P.fuzzRet);
+  A.fuzzIn.connect(shaper).connect(toneF);A.cabDry=G(1);A.cabWet=G(0);A.cab=ctx.createConvolver();
+  toneF.connect(A.cabDry).connect(A.fuzzRet);toneF.connect(A.cab).connect(A.cabWet).connect(A.fuzzRet);A.fuzzRet.connect(master);A.fuzzToRev=G(P.fuzzToRev);A.fuzzRet.connect(A.fuzzToRev).connect(A.revIn);
+  A.ringIn=G(1);A.vca=G(0);carrier=ctx.createOscillator();carrier.frequency.value=P.ringN*P.f0;carrier.connect(A.vca.gain);carrier.start();
+  A.ringRet=G(P.ringRet);A.ringIn.connect(A.vca).connect(A.ringRet).connect(master);A.ringToRev=G(P.ringToRev);A.ringRet.connect(A.ringToRev).connect(A.revIn);
+  // post-fader sends
+  [["dRev",droneBus,"revIn"],["dFuzz",droneBus,"fuzzIn"],["dRing",droneBus,"ringIn"],["pRev",pluckBus,"revIn"],["pFuzz",pluckBus,"fuzzIn"],["pRing",pluckBus,"ringIn"]]
+    .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
+  // ring amount: vca gain = (1-amt) + amt*carrier
+  A.vca.gain.value=1-P.ringAmt;A.carAmt=G(P.ringAmt);carrier.disconnect();carrier.connect(A.carAmt).connect(A.vca.gain);carrier.detune.value=P.ringFine;
+  // Gaussian field: 16 band-passed Gaussian noises weighted by real SH at two virtual mics
+  const nb=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),nd=nb.getChannelData(0);
+  for(let i=0;i<nd.length;i+=2){const u=Math.random()||1e-9,v=Math.random(),m=Math.sqrt(-2*Math.log(u));nd[i]=m*Math.cos(6.2832*v)*.25;if(i+1<nd.length)nd[i+1]=m*Math.sin(6.2832*v)*.25}
+  A.fieldBus=G(P.field);const mrg=ctx.createChannelMerger(2);mrg.connect(A.fieldBus);A.fDry=G(P.fDry);A.fieldBus.connect(A.fDry).connect(master);
+  for(let n=0;n<16;n++){const src=ctx.createBufferSource();src.buffer=nb;src.loop=true;const b1=ctx.createBiquadFilter(),b2=ctx.createBiquadFilter();
+    [b1,b2].forEach(b=>{b.type="bandpass";b.Q.value=P.fBw;b.frequency.value=220});const g=G(0),gl=G(0),gr=G(0);
+    src.connect(b1).connect(b2).connect(g);g.connect(gl).connect(mrg,0,0);g.connect(gr).connect(mrg,0,1);src.start(0,Math.random()*3.9);field.push({b1,b2,g,gl,gr})}
+  // clouds
+  A.cloudsIn=G(1);A.cloudsRet=G(P.cloudsRet);A.cloudsToRev=G(P.cloudsToRev);A.cloudsRet.connect(master);A.cloudsRet.connect(A.cloudsToRev).connect(A.revIn);
+  (async()=>{try{const url=URL.createObjectURL(new Blob([CLOUD_SRC],{type:"application/javascript"}));await ctx.audioWorklet.addModule(url);
+    cloudNode=new AudioWorkletNode(ctx,"gabor-clouds",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});A.cloudsIn.connect(cloudNode).connect(A.cloudsRet)}
+    catch(e){ // fallback: same processor on a ScriptProcessor
+      const Cls=new Function("AudioWorkletProcessor","registerProcessor","sampleRate",CLOUD_SRC+";return GaborClouds;")(class{},()=>{},ctx.sampleRate);
+      const inst=new Cls(),params=new Map();Cls.parameterDescriptors.forEach(d=>{const o={value:d.defaultValue,setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v}};params.set(d.name,o)});
+      const sp=ctx.createScriptProcessor(1024,2,2),pv={};
+      sp.onaudioprocess=ev=>{params.forEach((o,k)=>pv[k]=[o.value]);const ib=ev.inputBuffer,ob=ev.outputBuffer;
+        inst.process([[ib.getChannelData(0),ib.getChannelData(1)]],[[ob.getChannelData(0),ob.getChannelData(1)]],pv)};
+      cloudNode={parameters:params,node:sp};A.cloudsIn.connect(sp).connect(A.cloudsRet)}})();
+  [["tRev",A.transBus,"revIn"],["tFuzz",A.transBus,"fuzzIn"],["tRing",A.transBus,"ringIn"],["tClouds",A.transBus,"cloudsIn"],["dClouds",droneBus,"cloudsIn"],["pClouds",pluckBus,"cloudsIn"],["fRev",A.fieldBus,"revIn"],["fFuzz",A.fieldBus,"fuzzIn"],["fRing",A.fieldBus,"ringIn"],["fClouds",A.fieldBus,"cloudsIn"]]
+    .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
+  METERS={};[["rev","revRet"],["fuzz","fuzzRet"],["ring","ringRet"],["cloud","cloudsRet"]].forEach(([k,n])=>{const an=ctx.createAnalyser();an.fftSize=1024;A[n].connect(an);METERS[k]={an,buf:new Float32Array(1024)}});
+  convs[0].buffer=buildIR(irType==="file"?"hall":irType,lastV);scheduleIR();
+  const wave=ctx.createPeriodicWave(new Float32Array([0,0,0,0]),new Float32Array([0,1,0.18,0.08]));
+  for(let k=0;k<D;k++){const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner();o.setPeriodicWave(wave);
+    o.frequency.value=220;g.gain.value=0;p.pan.value=panOf(k);o.connect(g).connect(p).connect(droneBus);o.start();osc.push(o);gains.push(g);pans.push(p)}}
+function pluck(f,strength,dir){if(!ctx||!playing)return;const t=ctx.currentTime,p=ctx.createStereoPanner();p.pan.value=dir>0?0.6:-0.6;p.connect(pluckBus);
+  for(let m=1;m<=5;m++){if(f*m>16000)break;const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*m;
+    const a=(0.35+0.65*strength)*Math.pow(strength,0.5*(m-1))/m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+0.003);
+    g.gain.exponentialRampToValueAtTime(1e-4,t+2.2/m);o.connect(g).connect(p);o.start(t);o.stop(t+2.3/m)}}
+function bell(f){pluck(f,1,0);pluck(f*2.76,0.5,0)}
+
+// ---------- drawing
+const svg=document.getElementById("chain"),cv=document.getElementById("trace"),cx=cv.getContext("2d");
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const X=[50,150,250,350],Y=118;let flash=-1,flashT=0;
+function drawChain(o){const gold=css("--gold"),peri=css("--peri"),ink=css("--ink"),line=css("--line");let s="";
+  PAIRS.forEach(([a,b])=>{const c=o.C[a][b];if(c<0.01)return;const mx=(X[a]+X[b])/2,hgt=22+(X[b]-X[a])*0.32;
+    s+=`<path d="M${X[a]} ${Y-20} Q${mx} ${Y-20-hgt*1.6} ${X[b]} ${Y-20}" fill="none" stroke="${peri}" stroke-width="${1+3*c}" opacity="${Math.min(1,0.15+c)}"/>`});
+  LINKS.forEach(([a,b],n)=>{const I=o.cur[n],w=Math.min(1,Math.abs(I)/3);s+=`<line x1="${X[a]+20}" y1="${Y}" x2="${X[b]-20}" y2="${Y}" stroke="${line}" stroke-width="2"/>`;
+    if(w>0.02){const d=Math.sign(I),cxm=(X[a]+X[b])/2;s+=`<line x1="${cxm-28*w}" y1="${Y}" x2="${cxm+28*w}" y2="${Y}" stroke="${gold}" stroke-width="${2+5*w}" stroke-linecap="round"/>`;
+      s+=`<path d="M${cxm+d*(28*w+8)} ${Y} l${-d*12} -7 v14z" fill="${gold}"/>`}});
+  for(let i=0;i<N;i++){const r=8+12*Math.sqrt(o.occ[i]);const fl=(flash===i&&performance.now()-flashT<700);
+    s+=`<circle cx="${X[i]}" cy="${Y}" r="20" fill="none" stroke="${fl?css("--warn"):line}" stroke-width="${fl?3:1.5}"/><circle cx="${X[i]}" cy="${Y}" r="${r.toFixed(1)}" fill="${gold}" opacity="${(0.25+0.75*o.occ[i]).toFixed(2)}"/>`;
+    s+=`<text x="${X[i]}" y="${Y+40}" fill="${ink}" font-size="13" text-anchor="middle" font-family="IBM Plex Sans">site ${i}  ${o.occ[i].toFixed(2)}</text>`}
+  svg.innerHTML=s}
+let hist=[];function resetTrace(){hist=[]}
+function drawTrace(){const W=cv.clientWidth,Ht=cv.clientHeight,dpr=devicePixelRatio||1;if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=Ht*dpr}
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Ht);const sc=Ht/2/3.2,mid=Ht/2;
+  cx.strokeStyle=css("--line");cx.setLineDash([4,4]);[P.theta,-P.theta].forEach(v=>{cx.beginPath();cx.moveTo(0,mid-v*sc);cx.lineTo(W,mid-v*sc);cx.stroke()});cx.setLineDash([]);
+  const cols=[css("--peri"),css("--gold"),css("--mute")];
+  for(let n=0;n<3;n++){cx.strokeStyle=cols[n];cx.lineWidth=n===1?2:1.2;cx.beginPath();
+    hist.forEach((h,i)=>{const x=W-(hist.length-1-i)*2,y=mid-Math.max(-3.2,Math.min(3.2,h[n]))*sc;i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}}
+const dia=document.getElementById("diamond");
+const shells=[0,1,2,3,4].map(w=>[...Array(D).keys()].filter(k=>weight(k)===w));
+dia.innerHTML=shells.map(sh=>`<div class="shell">${sh.map(k=>`<button class="ket" data-k="${k}" aria-label="restart from ${label(k)}"><b>|${label(k)}⟩</b><span id="kf${k}">–</span></button>`).join("")}</div>`).join("");
+dia.addEventListener("click",e=>{const b=e.target.closest(".ket");if(b)reset(+b.dataset.k)});
+function drawVoices(v,o){const gold=css("--gold");
+  for(let k=0;k<D;k++){const el=dia.querySelector(`[data-k="${k}"]`),fe=document.getElementById("kf"+k);
+    if(tuning==="laplace"){const a=k<4?v.amp[k]:0;el.style.boxShadow=`inset 0 0 0 999px rgba(201,164,76,${(0.75*a*a).toFixed(3)})`;fe.textContent=k<4?(k?`mode ${k}`:"ground")+" "+Math.round(v.f[k]):"";}
+    else{const p=o.pop[k];el.style.boxShadow=`inset 0 0 0 999px rgba(201,164,76,${(0.8*Math.sqrt(p)).toFixed(3)})`;fe.textContent=Math.round(v.f[k])+" Hz"}}
+  document.getElementById("voiceTitle").textContent=tuning==="laplace"?"Four modes of the entanglement body":"Sixteen voices"}
+
+// ---------- controls
+const ROWS={};
+function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale==="log";
+  const toPos=v=>isLog?(v<=0?0:Math.log10(v/0.01)/Math.log10(max/0.01)*1000):v,fromPos=p=>isLog?(p<=0?0:0.01*Math.pow(max/0.01,p/1000)):p;
+  const d=document.createElement("div");d.className="ctl";
+  d.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" min="${isLog?0:min}" max="${isLog?1000:max}" step="${isLog?1:step}"><output id="o_${key}"></output>`;
+  host.appendChild(d);const inp=d.querySelector("input"),out=d.querySelector("output");
+  const show=()=>{out.textContent=key==="ringN"?"× "+P[key]:key==="ringFine"?P[key].toFixed(1)+"¢":P[key].toFixed(P[key]>=10||key==="f0"?0:2)};
+  inp.value=toPos(P[key]);show();inp.addEventListener("input",()=>{P[key]=+(+fromPos(+inp.value)).toFixed(4);show();onParam(key)});
+  ROWS[key]=d;return {sync:()=>{inp.value=toPos(P[key]);show()}}}
+const ctls=[];SPEC.main.forEach(s=>ctls.push(slider(document.getElementById("mainCtl"),s)));
+SPEC.law.forEach(s=>ctls.push(slider(document.getElementById("lawCtl"),s)));
+SPEC.sound.forEach(s=>ctls.push(slider(document.getElementById("soundCtl"),s)));
+[["trans","transCtl"],["send","sendCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
+function onParam(k){if(/^J|^h/.test(k))buildH();
+  if(ctx){const t=ctx.currentTime,set=(prm,v)=>prm.setTargetAtTime(v,t,0.05);
+    set(droneBus.gain,P.drone*0.25);set(pluckBus.gain,P.pluck*0.6);set(master.gain,P.vol);
+    for(const key in S)set(S[key].gain,P[key]);["revRet","fuzzRet","fuzzToRev","ringRet","ringToRev"].forEach(key=>set(A[key].gain,P[key]));
+    set(toneF.frequency,P.tone);set(carrier.frequency,P.ringN*P.f0);set(carrier.detune,P.ringFine);
+    set(A.transBus.gain,P.trans*0.35);set(A.tDry.gain,P.tDry);if(k==="J12")buildObs();
+    set(A.dDry.gain,P.dDry);set(A.pDry.gain,P.pDry);set(A.fDry.gain,P.fDry);
+    set(A.vca.gain,1-P.ringAmt);set(A.carAmt.gain,P.ringAmt);set(A.fieldBus.gain,P.field);set(A.cloudsRet.gain,P.cloudsRet);set(A.cloudsToRev.gain,P.cloudsToRev);
+    field.forEach(f=>{set(f.b1.Q,P.fBw);set(f.b2.Q,P.fBw)});
+    if(k==="drive")shaper.curve=fuzzCurve(P.drive);if(k==="irRefresh")scheduleIR();
+    if(/^ch/.test(k)&&irType==="chamber"){clearTimeout(onParam.tc);onParam.tc=setTimeout(refreshIR,300)}
+    if(k==="t60"&&irType!=="file"){clearTimeout(onParam.tt);onParam.tt=setTimeout(refreshIR,250)}}
+  ringNote();save()}
+const PRESETS=[["Coherent",{gamma:0},"1000"],["Lightly dephased",{gamma:0.3},"1000"],["Dephased",{gamma:3},"1000"],["Watched",{gamma:60},"1000"],
+  ["Hexany",{gamma:0},"1100"],["Uneven law",{gamma:0,J01:3,J12:1,J23:3},"1000"],["Default law",{J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,speed:1},"1000"]];
+const pr=document.getElementById("presets");pr.innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join("");
+pr.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const [,vals,k]=PRESETS[+b.dataset.i];Object.assign(P,vals);ctls.forEach(c=>c.sync());buildH();reset(parseInt(k.split("").reverse().join(""),2));save()});
+const irSel=document.getElementById("irType");irSel.value=irType;
+irSel.addEventListener("change",()=>{irType=irSel.value;try{localStorage.setItem("cflowIR",irType)}catch(e){}scheduleIR();refreshIR()});
+document.getElementById("strike").addEventListener("click",()=>{if(irType==="file"||irType==="hall"){irType="body";irSel.value="body"}refreshIR()});
+document.getElementById("irFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{if(!ctx)startAudio();
+  fileIR=await ctx.decodeAudioData(await f.arrayBuffer());irType="file";irSel.value="file";scheduleIR();refreshIR()}catch(err){e.target.value=""}});
+function setCab(buf,name){const t=ctx.currentTime;if(buf){A.cab.buffer=buf;A.cabDry.gain.setTargetAtTime(0,t,0.03);A.cabWet.gain.setTargetAtTime(1,t,0.03)}
+  else{A.cabDry.gain.setTargetAtTime(1,t,0.03);A.cabWet.gain.setTargetAtTime(0,t,0.03)}
+  document.getElementById("cabNote").textContent=buf?`Cab: ${name}`:"No cab loaded: fuzz runs straight."}
+document.getElementById("cabFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{if(!ctx)startAudio();
+  setCab(await ctx.decodeAudioData(await f.arrayBuffer()),f.name)}catch(err){e.target.value="";document.getElementById("cabNote").textContent="That file could not be decoded as audio."}});
+document.getElementById("cabClear").addEventListener("click",()=>{if(ctx)setCab(null);document.getElementById("cabFile").value=""});
+document.getElementById("freeze").addEventListener("click",e=>{cloudFrozen=!cloudFrozen;e.target.textContent=cloudFrozen?"Unfreeze":"Freeze";
+  if(cloudNode)cloudNode.parameters.get("freeze").setValueAtTime(cloudFrozen?1:0,ctx.currentTime)});
+const FEEDS={rev:["dRev","pRev","fRev","tRev"],fuzz:["dFuzz","pFuzz","fFuzz","tFuzz"],ring:["dRing","pRing","fRing","tRing"],cloud:["dClouds","pClouds","fClouds","tClouds"]};
+const CH={d:"drone",p:"pluck",f:"field",t:"trans"};
+function uiState(){
+  for(const fx in FEEDS){const live=FEEDS[fx].some(k=>P[k]>0&&P[CH[k[0]]]>0),h=document.getElementById("h_"+fx);
+    const txt=live?"":"Nothing is sent here yet: raise a Drone, Plucks, Field or Transitions send in this panel"+(FEEDS[fx].some(k=>P[k]>0)?" (and check that channel’s level).":".");
+    if(h.textContent!==txt)h.textContent=txt}
+  const dim=(k,on)=>ROWS[k]&&ROWS[k].classList.toggle("dim",on);
+  ["chSize","chAbs","chListen"].forEach(k=>dim(k,irType!=="chamber"));dim("t60",irType==="chamber"||irType==="file");dim("irRefresh",irType!=="living");
+  ["fBw","fVac","fRot","fRev","fFuzz","fRing","fClouds","fDry"].forEach(k=>dim(k,P.field===0));
+  if(ctx)for(const fx in METERS){const m=METERS[fx];m.an.getFloatTimeDomainData(m.buf);let e=0;for(const x of m.buf)e+=x*x;
+    const db=10*Math.log10(e/m.buf.length+1e-12),w=Math.max(0,Math.min(100,(db+60)/60*100));document.getElementById("m_"+fx).style.width=w.toFixed(0)+"%"}}
+let tFrame=0;
+function updateTransitions(){const L=transitionLines();LAST_LINES=L;
+  if(ctx&&playing){const t=ctx.currentTime;for(let g=0;g<32;g++){const ln=L[g];const ok=ln&&ln.f>=20&&ln.f<=9000;
+      if(ok)TOSC[g].frequency.setTargetAtTime(ln.f,t,0.03);TGAIN[g].gain.setTargetAtTime(ok?Math.min(1,ln.a)*0.45:0,t,0.04)}}
+  if(++tFrame%6)return;const shown=L.filter(x=>x.a>0.01),el=document.getElementById("lines");
+  if(!shown.length){el.innerHTML='<span class="empty">No line sounds: this observable cannot hear the present state'+(OBS==="x0"?" (it changes the excitation number: a selection rule).":" (its matrix elements meet no coherence).")+'</span>';return}
+  const mx=Math.max(...shown.map(x=>x.a));el.innerHTML=shown.map(x=>`<div><span>${x.f.toFixed(0)} Hz</span><i style="width:${(100*x.a/mx).toFixed(0)}%;opacity:${(0.35+0.65*Math.min(1,x.a)).toFixed(2)}"></i></div>`).join("")}
+function updateFieldAndClouds(o,v,now){if(!ctx||!playing)return;const t=ctx.currentTime,set=(prm,x)=>prm.setTargetAtTime(x,t,0.04);
+  const rot=2*Math.PI*P.fRot*now/1000,el=0.26,yl=sh16(rot+Math.PI/4,el),yr=sh16(rot-Math.PI/4,el);
+  const fs=v.f.filter(x=>x>0),fmin=fs.length?Math.min(...fs):P.f0;
+  field.forEach((F,n)=>{const k=QMW_LITTLE[n],f=v.f[k]||0;if(f>0){set(F.b1.frequency,f);set(F.b2.frequency,f)}
+    const pk=tuning==="laplace"?(k<4?v.amp[k]**2:0):o.pop[k],gn=f>0?Math.sqrt(pk+P.fVac*fmin/f)*0.9:0;
+    set(F.g.gain,gn);set(F.gl.gain,yl[n]/4);set(F.gr.gain,yr[n]/4)});
+  if(cloudNode){const c=P.cDrive,prm=k=>cloudNode.parameters.get(k);
+    const center=(o.occ[1]+2*o.occ[2]+3*o.occ[3])/3/Math.max(1e-9,o.occ.reduce((a,b)=>a+b,0));
+    const act=Math.min(1,o.cur.reduce((a,x)=>a+Math.abs(x),0)/Math.max(P.J01,P.J12,P.J23,0.1)/2),zbar=o.occ.reduce((a,x)=>a+(1-2*x),0)/4;
+    set(prm("pos"),Math.min(1,Math.max(0,(1-c)*P.cPos+c*center)));set(prm("size"),P.cSize);
+    set(prm("rate"),Math.pow(2,(P.cPitch+c*12*zbar*0.5)/12));set(prm("dens"),Math.max(0.5,P.cDens*((1-c)+c*(0.15+2*act))));
+    set(prm("tex"),P.cTex);set(prm("jit"),P.cJit);set(prm("spread"),P.cSpread);set(prm("fb"),P.cFb)}}
+ringNote();
+const osel=document.getElementById("obsSel");osel.value=OBS;osel.addEventListener("change",()=>{OBS=osel.value;try{localStorage.setItem("cflowObs",OBS)}catch(e){}buildObs()});
+const tsel=document.getElementById("tuning");tsel.value=tuning;tsel.addEventListener("change",()=>{tuning=tsel.value;save()});
+const playBtn=document.getElementById("play");
+playBtn.addEventListener("click",async()=>{try{if(!ctx)startAudio();if(playing){await ctx.suspend();playing=false;playBtn.textContent="Play"}else{await ctx.resume();playing=true;playBtn.textContent="Pause"}}catch(e){playBtn.textContent="Audio blocked"}});
+let plucks=0,lastMeas="–";
+document.getElementById("measure").addEventListener("click",()=>{const s=measure();lastMeas="|"+label(s)+"⟩";const o=observe();
+  flash=[0,1,2,3].reduce((a,i)=>o.occ[i]>o.occ[a]?i:a,0);flashT=performance.now();const v=voices(o);bell(tuning==="laplace"?v.f[1]*2:v.f[s]||P.f0*2)});
+
+// ---------- loop
+buildH();reset(1);let armed=[true,true,true],last=performance.now();
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(playing||!ctx)advance(dt*P.speed);
+  const o=observe(),v=voices(o);lastV=v;
+  o.cur.forEach((I,n)=>{if(armed[n]&&Math.abs(I)>=P.theta){armed[n]=false;plucks++;const tgt=1<<(I>0?n+1:n);
+      const f=tuning==="laplace"?2*v.f[1+[1,2,3].reduce((a,m)=>v.amp[m]>v.amp[a]?m:a,1)-1]:v.f[tgt];
+      pluck(f,Math.min(1,Math.abs(I)/Math.max(P.J01,P.J12,P.J23,0.1)),Math.sign(I))}
+    else if(!armed[n]&&Math.abs(I)<P.theta/2)armed[n]=true});
+  if(ctx&&playing){const t=ctx.currentTime;for(let k=0;k<D;k++){const f=v.f[k]||P.f0;osc[k].frequency.setTargetAtTime(f,t,0.03);gains[k].gain.setTargetAtTime(v.amp[k]*0.5,t,0.03)}}
+  updateFieldAndClouds(o,v,now);uiState();updateTransitions();
+  hist.push(o.cur.slice());if(hist.length>600)hist.shift();
+  drawChain(o);drawTrace();drawVoices(v,o);
+  document.getElementById("sPur").textContent=o.pur.toFixed(2);document.getElementById("sPl").textContent=plucks;document.getElementById("sMeas").textContent=lastMeas;
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
