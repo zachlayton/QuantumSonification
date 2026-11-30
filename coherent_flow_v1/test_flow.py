@@ -136,3 +136,39 @@ def test_overtone_follows_qmw_oscillator():
     from coherent_flow_v1.tunings import overtone_frequencies
     f = overtone_frequencies(110.0)
     assert [f[ket(s)] / 110 for s in ("1000", "0100", "0010", "0001")] == [9, 5, 3, 2]
+
+
+# ---------------------------------------------------------------- Bohr synthesis
+def test_transition_lines_rebuild_expectation_exactly():
+    from coherent_flow_v1.model import hamiltonian
+    from coherent_flow_v1.transitions import transition_lines, expectation_from_lines, observable
+    tr = evolve("1000", J=3.0, gamma=0.0, duration=4.0, frames=400)
+    h = hamiltonian(3.0)
+    for name in ("n0", "flow12", "z0z3", "exchange12"):
+        O = observable(name, 3.0)
+        L = transition_lines(tr.rho[0], h, O, J_ref=3.0)
+        direct = np.real(np.einsum("tkl,lk->t", tr.rho, O))
+        assert np.allclose(expectation_from_lines(L, tr.t), direct, atol=1e-9), name
+
+
+def test_chain_lines_are_golden():
+    from coherent_flow_v1.model import hamiltonian
+    from coherent_flow_v1.transitions import transition_lines, observable
+    tr = evolve("1000", J=1.0, gamma=0.0, duration=1.0, frames=8)
+    L = transition_lines(tr.rho[0], hamiltonian(1.0), observable("n0"), f0=110.0)
+    sounding = sorted(L.gaps[np.abs(L.Z) > 1e-6])
+    phi = (1 + 5 ** 0.5) / 2
+    assert np.allclose(sounding, [1, 2 / phi, 5 ** 0.5, 2 * phi])
+
+
+def test_selection_rule_silences_x0_and_dephasing_fades_lines():
+    from coherent_flow_v1.model import hamiltonian
+    from coherent_flow_v1.transitions import transition_lines, observable
+    h = hamiltonian(3.0)
+    tr = evolve("1000", J=3.0, gamma=0.0, duration=2.0, frames=50)
+    assert np.abs(transition_lines(tr.rho, h, observable("x0"), J_ref=3.0).Z).max() < 1e-12
+    dp = evolve("1000", J=3.0, gamma=3.0, duration=6.0, frames=200)
+    L = transition_lines(dp.rho, h, observable("n0"), J_ref=3.0)
+    total = np.abs(L.Z).sum(-1)
+    assert total[-1] < 0.05 * total[0]
+    assert np.allclose(np.trace(dp.rho, axis1=1, axis2=2).real, 1)

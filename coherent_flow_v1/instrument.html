@@ -44,7 +44,9 @@ input[type=range]{width:100%;accent-color:var(--gold);height:32px}
 details{margin-top:8px}
 .meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0 2px}.meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .1s}
 .hint{font-size:13px;color:var(--warn);margin:4px 0;min-height:0}.hint:empty{display:none}
-.ctl.dim{opacity:.4}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
+.ctl.dim{opacity:.4}
+.lines{display:grid;gap:3px;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}.lines div{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;align-items:center}
+.lines i{display:block;height:8px;border-radius:4px;background:var(--peri)}.lines .empty{color:var(--mute);display:block}summary{cursor:pointer;color:var(--mute);min-height:36px;display:flex;align-items:center}
 .stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
 .stats b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:500}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
@@ -67,6 +69,16 @@ h2{font:600 22px/1.1 "Cormorant Garamond",serif;margin:2px 0 8px}
         <h2 id="voiceTitle">Sixteen voices</h2>
         <div class="diamond" id="diamond"></div>
         <p class="note">Tap a ket to restart from it. Rows are Wilson's shells: 1·4·6·4·1.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Transition voice (Bohr)</h2>
+        <div class="row"><select id="obsSel" aria-label="Observable">
+          <option value="n0">Occupation of site 0</option><option value="n3">Occupation of site 3</option>
+          <option value="flow12">Flow across the middle link</option><option value="exchange12">Exchange on the middle link</option>
+          <option value="z0z3">Z₀Z₃ correlation</option><option value="x0">X on site 0 (forbidden here)</option></select></div>
+        <div id="transCtl"></div>
+        <div id="lines" class="lines"></div>
+        <p class="note">Only differences sound. Every pair of energy states gives one line at its gap (scaled to Hz per unit of J); pairs with the same gap add, and can cancel. The observable is the filter: its matrix elements, times the state's coherences, decide which lines sound. Dephasing fades them.</p>
       </div>
     </div>
     <div class="card">
@@ -124,7 +136,7 @@ const bit=(k,i)=>(k>>i)&1, label=k=>[0,1,2,3].map(i=>bit(k,i)).join(''), weight=
 const WILSON=[1,2,3,4,2.5,6.666667,5,8,3.5,4.666667,7,11.2,5.833333,9.333333,14,16];
 const P={J01:3,J12:3,J23:3,h0:0,h1:0,h2:0,h3:0,gamma:0,theta:0.36,kappa:2,f0:110,speed:1,drone:0.5,pluck:0.7,vol:0.8,
   dRev:0.3,dFuzz:0,dRing:0,pRev:0.4,pFuzz:0,pRing:0,revRet:0.7,fuzzRet:0.6,ringRet:0.6,fuzzToRev:0.25,ringToRev:0.3,
-  dDry:1,pDry:1,fDry:1,t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
+  dDry:1,pDry:1,fDry:1,trans:0.6,tDry:1,tRev:0.3,tFuzz:0,tRing:0,tClouds:0,gapScale:110,t60:4,irRefresh:4,chSize:1,chAbs:0.25,chListen:0.7,drive:0.5,tone:3500,ringN:3,ringAmt:1,ringFine:0,
   dClouds:0,pClouds:0.3,field:0,fRev:0.3,fFuzz:0,fRing:0,fClouds:0,cloudsRet:0.7,cloudsToRev:0.3,
   cPos:0.3,cSize:0.15,cPitch:0,cDens:12,cTex:0.5,cJit:1,cSpread:0.7,cFb:0.2,cDrive:0.5,
   fBw:12,fVac:0.3,fRot:0.03};
@@ -132,12 +144,13 @@ const SPEC={
   main:[["gamma","Dephasing γ",0,60,0.01,"log"],["theta","Threshold θ",0.05,3,0.01],["kappa","Entanglement κ",0,6,0.05],["speed","Time ×",0.1,4,0.05]],
   law:[["J01","J  0–1",0,8,0.05],["J12","J  1–2",0,8,0.05],["J23","J  2–3",0,8,0.05],["h0","field h0",-6,6,0.05],["h1","field h1",-6,6,0.05],["h2","field h2",-6,6,0.05],["h3","field h3",-6,6,0.05]],
   sound:[["f0","f₀ Hz",55,220,1],["drone","Drone",0,1,0.01],["pluck","Plucks",0,1,0.01],["vol","Volume",0,1,0.01]],
-  send:[["drone","Drone level",0,1,0.01],["dDry","Drone dry",0,1,0.01],["pluck","Pluck level",0,1,0.01],["pDry","Plucks dry",0,1,0.01],["field","Field level",0,1,0.01],["fDry","Field dry",0,1,0.01]],
-  rev:[["dRev","Drone → reverb",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["revRet","Reverb return",0,1,0.01],["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
-  fuzz:[["dFuzz","Drone → fuzz",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
-  ring:[["dRing","Drone → ring",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["fRing","Field → ring",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
-  cloud:[["dClouds","Drone → clouds",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],["fClouds","Field → clouds",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01],["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
+  send:[["drone","Drone level",0,1,0.01],["dDry","Drone dry",0,1,0.01],["pluck","Pluck level",0,1,0.01],["pDry","Plucks dry",0,1,0.01],["field","Field level",0,1,0.01],["fDry","Field dry",0,1,0.01],["trans","Transitions level",0,1,0.01],["tDry","Transitions dry",0,1,0.01]],
+  rev:[["dRev","Drone → reverb",0,1,0.01],["tRev","Transitions → reverb",0,1,0.01],["pRev","Plucks → reverb",0,1,0.01],["fRev","Field → reverb",0,1,0.01],["revRet","Reverb return",0,1,0.01],["t60","Decay T60 s",0.3,12,0.1],["irRefresh","Rebuild every s",1,20,0.5],["chSize","Chamber size ×",0.3,3,0.01],["chAbs","Wall absorption",0.03,0.9,0.01],["chListen","Listener position",0,1,0.01]],
+  fuzz:[["dFuzz","Drone → fuzz",0,1,0.01],["tFuzz","Transitions → fuzz",0,1,0.01],["pFuzz","Plucks → fuzz",0,1,0.01],["fFuzz","Field → fuzz",0,1,0.01],["fuzzRet","Fuzz return",0,1,0.01],["fuzzToRev","Fuzz → reverb",0,1,0.01],["drive","Drive",0,1,0.01],["tone","Tone Hz",400,12000,10]],
+  ring:[["dRing","Drone → ring",0,1,0.01],["tRing","Transitions → ring",0,1,0.01],["pRing","Plucks → ring",0,1,0.01],["fRing","Field → ring",0,1,0.01],["ringRet","Ring return",0,1,0.01],["ringToRev","Ring → reverb",0,1,0.01],["ringN","Carrier n × f₀",1,16,1],["ringAmt","Ring amount",0,1,0.01],["ringFine","Fine (cents)",-50,50,0.1]],
+  cloud:[["dClouds","Drone → clouds",0,1,0.01],["tClouds","Transitions → clouds",0,1,0.01],["pClouds","Plucks → clouds",0,1,0.01],["fClouds","Field → clouds",0,1,0.01],["cloudsRet","Clouds return",0,1,0.01],["cloudsToRev","Clouds → reverb",0,1,0.01],["cPos","Position",0,1,0.01],["cSize","Size s",0.01,1,0.005],["cPitch","Pitch semis",-24,24,0.1],["cDens","Density /s",0.5,80,0.5],
          ["cTex","Texture (σ)",0,1,0.01],["cJit","Regularity → Poisson",0,1,0.01],["cSpread","Spread",0,1,0.01],["cFb","Feedback",0,0.9,0.01],["cDrive","Quantum drive",0,1,0.01]],
+  trans:[["gapScale","Hz per unit of J",20,440,1]],
   field:[["fBw","Band Q",2,60,0.5],["fVac","Vacuum floor",0,1,0.01],["fRot","Rotate Hz",0,0.5,0.005]]};
 try{Object.assign(P,JSON.parse(localStorage.getItem("cflow")||"{}"))}catch(e){}
 let tuning="cube"; try{tuning=localStorage.getItem("cflowT")||"cube"}catch(e){}
@@ -146,9 +159,39 @@ const save=()=>{try{localStorage.setItem("cflow",JSON.stringify(P));localStorage
 // ---------- physics: rho as re/im 16x16
 let re=new Float64Array(D*D), im=new Float64Array(D*D), H=new Float64Array(D*D);
 const HD=new Float64Array(D*D); for(let k=0;k<D;k++)for(let l=0;l<D;l++)HD[k*D+l]=weight(k^l);
+// ---------- Bohr transition voice
+let EV=null,GAPS=[],PAIRS2=[],OBS="n0";const OR=new Float64Array(D*D),OI=new Float64Array(D*D),OtR=new Float64Array(D*D),OtI=new Float64Array(D*D);
+try{OBS=localStorage.getItem("cflowObs")||"n0"}catch(e){}
+function jacobiN(Ain,n){const a=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>Ain[i*n+j])),V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sw=0;sw<60;sw++){let off=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=a[p][q]*a[p][q];if(off<1e-22)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(a[p][q])<1e-14)continue;const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),sn=t*c;
+      for(let k=0;k<n;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-sn*y;a[k][q]=sn*x+c*y}
+      for(let k=0;k<n;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-sn*y;a[q][k]=sn*x+c*y}
+      for(let k=0;k<n;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-sn*y;V[k][q]=sn*x+c*y}}}
+  return {E:a.map((r,i)=>r[i]),V}}
+function buildObs(){OR.fill(0);OI.fill(0);const put=(r,c,x,y)=>{OR[r*D+c]+=x;OI[r*D+c]+=y};
+  const hopM=(i,j,x,y)=>{for(let k=0;k<D;k++)if(bit(k,j)&&!bit(k,i))put(k^(1<<j)^(1<<i),k,x,y)};
+  if(OBS==="n0"||OBS==="n3"){const q=OBS==="n0"?0:3;for(let k=0;k<D;k++)put(k,k,bit(k,q),0)}
+  else if(OBS==="flow12"){hopM(2,1,0,1);hopM(1,2,0,-1)}
+  else if(OBS==="exchange12"){hopM(2,1,1,0);hopM(1,2,1,0)}
+  else if(OBS==="z0z3"){for(let k=0;k<D;k++)put(k,k,(1-2*bit(k,0))*(1-2*bit(k,3)),0)}
+  else if(OBS==="x0"){for(let k=0;k<D;k++)put(k^1,k,1,0)}
+  if(!EV)return;const V=EV.V;
+  for(let m=0;m<D;m++)for(let n=0;n<D;n++){let xr=0,xi=0;for(let a=0;a<D;a++){const va=V[a][m];if(!va)continue;for(let b=0;b<D;b++){const vb=V[b][n];if(!vb)continue;xr+=va*OR[a*D+b]*vb;xi+=va*OI[a*D+b]*vb}}OtR[m*D+n]=xr;OtI[m*D+n]=xi}}
+function buildGaps(){EV=jacobiN(H,D);const E=EV.E,keys=[];PAIRS2=[];
+  for(let m=0;m<D;m++)for(let n=m+1;n<D;n++){const w=E[m]-E[n];if(Math.abs(w)<1e-7)continue;let g=keys.findIndex(k=>Math.abs(k-Math.abs(w))<1e-6);if(g<0){keys.push(Math.abs(w));g=keys.length-1}PAIRS2.push([m,n,w>0?1:-1,g])}
+  const order=keys.map((k,i)=>i).sort((a,b)=>keys[a]-keys[b]),rank=[];order.forEach((g,r)=>rank[g]=r);GAPS=order.map(g=>keys[g]);PAIRS2.forEach(pq=>pq[3]=rank[pq[3]]);buildObs()}
+const TR2=new Float64Array(D*D),TI2=new Float64Array(D*D);
+function transitionLines(){if(!EV)return [];const V=EV.V;
+  for(let m=0;m<D;m++)for(let b=0;b<D;b++){let xr=0,xi=0;for(let a=0;a<D;a++){const va=V[a][m];if(!va)continue;xr+=va*re[a*D+b];xi+=va*im[a*D+b]}TR2[m*D+b]=xr;TI2[m*D+b]=xi}
+  const Z=GAPS.map(()=>[0,0]);
+  for(const [m,n,sg,g] of PAIRS2){let xr=0,xi=0;for(let b=0;b<D;b++){const vb=V[b][n];if(!vb)continue;xr+=TR2[m*D+b]*vb;xi+=TI2[m*D+b]*vb}
+    const zr=2*(xr*OtR[n*D+m]-xi*OtI[n*D+m]),zi=2*(xr*OtI[n*D+m]+xi*OtR[n*D+m]);Z[g][0]+=zr;Z[g][1]+=sg>0?zi:-zi}
+  const Jref=Math.max(1e-6,(P.J01+P.J12+P.J23)/3);
+  return GAPS.map((gp,g)=>({f:gp/Jref*P.gapScale,a:Math.hypot(Z[g][0],Z[g][1])}))}
 function buildH(){H.fill(0);const J=[P.J01,P.J12,P.J23];
   LINKS.forEach(([a,b],n)=>{for(let k=0;k<D;k++)if(bit(k,a)!==bit(k,b)){const k2=k^(1<<a)^(1<<b);H[k2*D+k]=J[n]}});
-  for(let k=0;k<D;k++)for(let i=0;i<N;i++)if(bit(k,i))H[k*D+k]+=P["h"+i];}
+  for(let k=0;k<D;k++)for(let i=0;i<N;i++)if(bit(k,i))H[k*D+k]+=P["h"+i];buildGaps()}
 function reset(k){re.fill(0);im.fill(0);re[k*D+k]=1;resetTrace()}
 function deriv(r,m,dr,dm){ // d rho = -i[H,rho] - gamma*hd*rho
   for(let k=0;k<D;k++)for(let l=0;l<D;l++){let cr=0,ci=0;
@@ -206,7 +249,7 @@ function voices(o){ // -> {f[16], amp[16], n}
 // ---------- audio
 let ctx=null,master,droneBus,pluckBus,osc=[],gains=[],pans=[],playing=false;
 let S={},A={},convs=[],xf=[],activeConv=0,shaper,toneF,carrier,lastV=null,irTimer=null,fileIR=null;
-let METERS={},field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
+let TOSC=[],TGAIN=[],LAST_LINES=[],METERS={},field=[],fieldMix=[],cloudNode=null,cloudFrozen=false;
 const CLOUD_SRC=`class GaborClouds extends AudioWorkletProcessor{
  static get parameterDescriptors(){return[{name:"pos",defaultValue:.3},{name:"size",defaultValue:.15},{name:"rate",defaultValue:1},{name:"dens",defaultValue:12},
   {name:"tex",defaultValue:.5},{name:"jit",defaultValue:1},{name:"spread",defaultValue:.7},{name:"fb",defaultValue:.2},{name:"freeze",defaultValue:0}]}
@@ -271,6 +314,9 @@ function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)()
   const comp=ctx.createDynamicsCompressor();master=ctx.createGain();master.gain.value=P.vol;master.connect(comp).connect(ctx.destination);
   droneBus=ctx.createGain();droneBus.gain.value=P.drone*0.25;
   pluckBus=ctx.createGain();pluckBus.gain.value=P.pluck*0.6;
+  A.transBus=G(P.trans*0.35);A.tDry=G(P.tDry);A.transBus.connect(A.tDry).connect(master);
+  const tw=ctx.createPeriodicWave(new Float32Array([0,0,0]),new Float32Array([0,1,0.12]));
+  for(let g=0;g<32;g++){const o=ctx.createOscillator(),gg=G(0);o.setPeriodicWave(tw);o.frequency.value=110;o.connect(gg).connect(A.transBus);o.start();TOSC.push(o);TGAIN.push(gg)}
   A.dDry=G(P.dDry);droneBus.connect(A.dDry).connect(master);A.pDry=G(P.pDry);pluckBus.connect(A.pDry).connect(master);
   // aux buses
   A.revIn=G(1);A.revRet=G(P.revRet);A.revRet.connect(master);
@@ -304,7 +350,7 @@ function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)()
       sp.onaudioprocess=ev=>{params.forEach((o,k)=>pv[k]=[o.value]);const ib=ev.inputBuffer,ob=ev.outputBuffer;
         inst.process([[ib.getChannelData(0),ib.getChannelData(1)]],[[ob.getChannelData(0),ob.getChannelData(1)]],pv)};
       cloudNode={parameters:params,node:sp};A.cloudsIn.connect(sp).connect(A.cloudsRet)}})();
-  [["dClouds",droneBus,"cloudsIn"],["pClouds",pluckBus,"cloudsIn"],["fRev",A.fieldBus,"revIn"],["fFuzz",A.fieldBus,"fuzzIn"],["fRing",A.fieldBus,"ringIn"],["fClouds",A.fieldBus,"cloudsIn"]]
+  [["tRev",A.transBus,"revIn"],["tFuzz",A.transBus,"fuzzIn"],["tRing",A.transBus,"ringIn"],["tClouds",A.transBus,"cloudsIn"],["dClouds",droneBus,"cloudsIn"],["pClouds",pluckBus,"cloudsIn"],["fRev",A.fieldBus,"revIn"],["fFuzz",A.fieldBus,"fuzzIn"],["fRing",A.fieldBus,"ringIn"],["fClouds",A.fieldBus,"cloudsIn"]]
     .forEach(([k,src,dst])=>{S[k]=G(P[k]);src.connect(S[k]).connect(A[dst])});
   METERS={};[["rev","revRet"],["fuzz","fuzzRet"],["ring","ringRet"],["cloud","cloudsRet"]].forEach(([k,n])=>{const an=ctx.createAnalyser();an.fftSize=1024;A[n].connect(an);METERS[k]={an,buf:new Float32Array(1024)}});
   convs[0].buffer=buildIR(irType==="file"?"hall":irType,lastV);scheduleIR();
@@ -361,12 +407,13 @@ function slider(host,[key,lab,min,max,step,scale]){const id="c_"+key,isLog=scale
 const ctls=[];SPEC.main.forEach(s=>ctls.push(slider(document.getElementById("mainCtl"),s)));
 SPEC.law.forEach(s=>ctls.push(slider(document.getElementById("lawCtl"),s)));
 SPEC.sound.forEach(s=>ctls.push(slider(document.getElementById("soundCtl"),s)));
-[["send","sendCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
+[["trans","transCtl"],["send","sendCtl"],["rev","revCtl"],["fuzz","fuzzCtl"],["ring","ringCtl"],["cloud","cloudCtl"],["field","fieldCtl"]].forEach(([k,id])=>SPEC[k].forEach(s=>ctls.push(slider(document.getElementById(id),s))));
 function onParam(k){if(/^J|^h/.test(k))buildH();
   if(ctx){const t=ctx.currentTime,set=(prm,v)=>prm.setTargetAtTime(v,t,0.05);
     set(droneBus.gain,P.drone*0.25);set(pluckBus.gain,P.pluck*0.6);set(master.gain,P.vol);
     for(const key in S)set(S[key].gain,P[key]);["revRet","fuzzRet","fuzzToRev","ringRet","ringToRev"].forEach(key=>set(A[key].gain,P[key]));
     set(toneF.frequency,P.tone);set(carrier.frequency,P.ringN*P.f0);set(carrier.detune,P.ringFine);
+    set(A.transBus.gain,P.trans*0.35);set(A.tDry.gain,P.tDry);if(k==="J12")buildObs();
     set(A.dDry.gain,P.dDry);set(A.pDry.gain,P.pDry);set(A.fDry.gain,P.fDry);
     set(A.vca.gain,1-P.ringAmt);set(A.carAmt.gain,P.ringAmt);set(A.fieldBus.gain,P.field);set(A.cloudsRet.gain,P.cloudsRet);set(A.cloudsToRev.gain,P.cloudsToRev);
     field.forEach(f=>{set(f.b1.Q,P.fBw);set(f.b2.Q,P.fBw)});
@@ -391,17 +438,24 @@ document.getElementById("cabFile").addEventListener("change",async e=>{const f=e
 document.getElementById("cabClear").addEventListener("click",()=>{if(ctx)setCab(null);document.getElementById("cabFile").value=""});
 document.getElementById("freeze").addEventListener("click",e=>{cloudFrozen=!cloudFrozen;e.target.textContent=cloudFrozen?"Unfreeze":"Freeze";
   if(cloudNode)cloudNode.parameters.get("freeze").setValueAtTime(cloudFrozen?1:0,ctx.currentTime)});
-const FEEDS={rev:["dRev","pRev","fRev"],fuzz:["dFuzz","pFuzz","fFuzz"],ring:["dRing","pRing","fRing"],cloud:["dClouds","pClouds","fClouds"]};
-const CH={d:"drone",p:"pluck",f:"field"};
+const FEEDS={rev:["dRev","pRev","fRev","tRev"],fuzz:["dFuzz","pFuzz","fFuzz","tFuzz"],ring:["dRing","pRing","fRing","tRing"],cloud:["dClouds","pClouds","fClouds","tClouds"]};
+const CH={d:"drone",p:"pluck",f:"field",t:"trans"};
 function uiState(){
   for(const fx in FEEDS){const live=FEEDS[fx].some(k=>P[k]>0&&P[CH[k[0]]]>0),h=document.getElementById("h_"+fx);
-    const txt=live?"":"Nothing is sent here yet: raise a Drone, Plucks or Field send in this panel"+(FEEDS[fx].some(k=>P[k]>0)?" (and check that channel’s level).":".");
+    const txt=live?"":"Nothing is sent here yet: raise a Drone, Plucks, Field or Transitions send in this panel"+(FEEDS[fx].some(k=>P[k]>0)?" (and check that channel’s level).":".");
     if(h.textContent!==txt)h.textContent=txt}
   const dim=(k,on)=>ROWS[k]&&ROWS[k].classList.toggle("dim",on);
   ["chSize","chAbs","chListen"].forEach(k=>dim(k,irType!=="chamber"));dim("t60",irType==="chamber"||irType==="file");dim("irRefresh",irType!=="living");
   ["fBw","fVac","fRot","fRev","fFuzz","fRing","fClouds","fDry"].forEach(k=>dim(k,P.field===0));
   if(ctx)for(const fx in METERS){const m=METERS[fx];m.an.getFloatTimeDomainData(m.buf);let e=0;for(const x of m.buf)e+=x*x;
     const db=10*Math.log10(e/m.buf.length+1e-12),w=Math.max(0,Math.min(100,(db+60)/60*100));document.getElementById("m_"+fx).style.width=w.toFixed(0)+"%"}}
+let tFrame=0;
+function updateTransitions(){const L=transitionLines();LAST_LINES=L;
+  if(ctx&&playing){const t=ctx.currentTime;for(let g=0;g<32;g++){const ln=L[g];const ok=ln&&ln.f>=20&&ln.f<=9000;
+      if(ok)TOSC[g].frequency.setTargetAtTime(ln.f,t,0.03);TGAIN[g].gain.setTargetAtTime(ok?Math.min(1,ln.a)*0.45:0,t,0.04)}}
+  if(++tFrame%6)return;const shown=L.filter(x=>x.a>0.01),el=document.getElementById("lines");
+  if(!shown.length){el.innerHTML='<span class="empty">No line sounds: this observable cannot hear the present state'+(OBS==="x0"?" (it changes the excitation number: a selection rule).":" (its matrix elements meet no coherence).")+'</span>';return}
+  const mx=Math.max(...shown.map(x=>x.a));el.innerHTML=shown.map(x=>`<div><span>${x.f.toFixed(0)} Hz</span><i style="width:${(100*x.a/mx).toFixed(0)}%;opacity:${(0.35+0.65*Math.min(1,x.a)).toFixed(2)}"></i></div>`).join("")}
 function updateFieldAndClouds(o,v,now){if(!ctx||!playing)return;const t=ctx.currentTime,set=(prm,x)=>prm.setTargetAtTime(x,t,0.04);
   const rot=2*Math.PI*P.fRot*now/1000,el=0.26,yl=sh16(rot+Math.PI/4,el),yr=sh16(rot-Math.PI/4,el);
   const fs=v.f.filter(x=>x>0),fmin=fs.length?Math.min(...fs):P.f0;
@@ -415,6 +469,7 @@ function updateFieldAndClouds(o,v,now){if(!ctx||!playing)return;const t=ctx.curr
     set(prm("rate"),Math.pow(2,(P.cPitch+c*12*zbar*0.5)/12));set(prm("dens"),Math.max(0.5,P.cDens*((1-c)+c*(0.15+2*act))));
     set(prm("tex"),P.cTex);set(prm("jit"),P.cJit);set(prm("spread"),P.cSpread);set(prm("fb"),P.cFb)}}
 ringNote();
+const osel=document.getElementById("obsSel");osel.value=OBS;osel.addEventListener("change",()=>{OBS=osel.value;try{localStorage.setItem("cflowObs",OBS)}catch(e){}buildObs()});
 const tsel=document.getElementById("tuning");tsel.value=tuning;tsel.addEventListener("change",()=>{tuning=tsel.value;save()});
 const playBtn=document.getElementById("play");
 playBtn.addEventListener("click",async()=>{try{if(!ctx)startAudio();if(playing){await ctx.suspend();playing=false;playBtn.textContent="Play"}else{await ctx.resume();playing=true;playBtn.textContent="Pause"}}catch(e){playBtn.textContent="Audio blocked"}});
@@ -432,7 +487,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
       pluck(f,Math.min(1,Math.abs(I)/Math.max(P.J01,P.J12,P.J23,0.1)),Math.sign(I))}
     else if(!armed[n]&&Math.abs(I)<P.theta/2)armed[n]=true});
   if(ctx&&playing){const t=ctx.currentTime;for(let k=0;k<D;k++){const f=v.f[k]||P.f0;osc[k].frequency.setTargetAtTime(f,t,0.03);gains[k].gain.setTargetAtTime(v.amp[k]*0.5,t,0.03)}}
-  updateFieldAndClouds(o,v,now);uiState();
+  updateFieldAndClouds(o,v,now);uiState();updateTransitions();
   hist.push(o.cur.slice());if(hist.length>600)hist.shift();
   drawChain(o);drawTrace();drawVoices(v,o);
   document.getElementById("sPur").textContent=o.pur.toFixed(2);document.getElementById("sPl").textContent=plucks;document.getElementById("sMeas").textContent=lastMeas;

@@ -36,6 +36,34 @@ CPS: from `|1000>` the chain lives on the 1)4 tetrad (1, 3/2, 5/4, 7/4); from
 The single-excitation energies are `±Jφ, ±J/φ` (golden ratio; tested), so the
 coherent rhythm is quasi-periodic, never exactly repeating.
 
+## Bohr synthesis: the transition voice
+
+`transitions.py`. A stationary state does not oscillate audibly; only
+differences sound. In the energy basis of H,
+`<O>(t) = Σ ρ_kk O_kk + Σ_{m<n} 2 Re[ρ_mn(t) O_nm]` with
+`ρ_mn(t) = ρ_mn(0) e^{-i(E_m−E_n)t}`, so every pair of energy states is one
+difference tone. Pairs are grouped by gap (degenerate pairs add coherently, so
+they can reinforce or cancel); each gap is one line at `|gap|/J · f₀`.
+
+* source: all differences of the spectrum (up to 120 for 16 states)
+* filter: the observable's matrix elements times the state's coherences
+  (zeros of `O_nm` are selection rules)
+* envelope: decoherence, which removes coherences and leaves populations
+
+The four-site chain's lines stand in the ratios 1 : 2/φ : √5 : 2φ
+(110 / 136 / 246 / 356 Hz at f₀ = 110). From `|1000⟩`: occupation of site 0
+sounds all four; the middle-link flow three; the Z₀Z₃ correlation only √5; the
+middle-link exchange none (the neighbouring coherence is purely imaginary:
+the relation sits a quarter turn away, where only the flow can hear it); X on
+site 0 none (it changes excitation number: a selection rule). Summing the
+lines rebuilds `<O>(t)` exactly (tested to 1e-9).
+
+`python -m coherent_flow_v1.transitions renders/` writes
+`bohr_observables.wav` (one state through five observables) and
+`bohr_dephasing.wav`. The browser instrument has the same voice (observable
+menu, Hz-per-J scale, line display, its own channel and sends), matching the
+Python lines exactly.
+
 ## PhysicsFrame
 
 `frame.to_physics_frame(evolve(...))` returns a `qmw.core.PhysicsFrame`
@@ -83,7 +111,7 @@ unchanged.
 
 ```bash
 python -m coherent_flow_v1 renders/      # ~6 s
-python -m pytest -q coherent_flow_v1     # 14 tests
+python -m pytest -q coherent_flow_v1     # 17 tests
 ```
 
 Outputs: `flow_{overtone,wilson,laplace,cube}.wav` (four 14.5 s sections:
